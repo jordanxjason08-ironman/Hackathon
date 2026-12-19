@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { canIndex, detailGraph, detailMeta, directoryEvents, itemList, serializeGraph, siteUrl } from "./search";
+import { changedUrls, searchState } from "./indexnow";
+import type { EventItem } from "./types";
+
+const today = "2026-12-19";
+const event: EventItem = {
+  id: "a12b0f15", title: "创作黑客松", titleZh: "", kind: "黑客松", region: "china", format: "offline",
+  ages: ["成年人"], sectors: ["AI"], city: "上海", country: "中国", organizer: "社区",
+  start: "2026-12-24", end: "2026-12-25", deadline: today, deadlineKind: "registration",
+  prize: "", summary: "周末与其他开发者合作搭建原型。", url: "https://example.org/event",
+  registrationUrl: "https://example.org/apply", sources: ["HackerTrip"],
+};
+
+test("directories exclude expired, hidden and empty records without treating submissions as registration", () => {
+  const online: EventItem = { ...event, id: "a12b0f16", region: "international", format: "online", deadlineKind: "submission" };
+  const rows = [online, event, { ...event, country: "印度" }, { ...event, end: "2026-12-01" }];
+  assert.deepEqual(directoryEvents(rows, today, "registration"), [event]);
+  assert.deepEqual(directoryEvents(rows, today, "online"), [online]);
+  assert.deepEqual(directoryEvents(rows, today, "china"), [event]);
+  assert.equal(directoryEvents(rows, today, "ai").length, 2);
+  assert.equal(directoryEvents(rows, "2026-12-20").length, 0);
+  assert.equal(canIndex({ ...event, deadline: null, start: null, end: null, summary: "" }, today), false);
+  assert.equal(itemList([event]).itemListElement[0].url, siteUrl + "/event/a12b0f15");
+});
+
+test("canonical and sharing data reflect the event, and only real dated locations receive Event markup", () => {
+  const meta = detailMeta(event, today);
+  assert.equal(meta.alternates?.canonical, siteUrl + "/event/a12b0f15");
+  assert.equal(meta.openGraph?.url, meta.alternates?.canonical);
+  assert.match(String(meta.title), /报名截止.*2026-12-19/);
+  const past = detailMeta(event, "2026-12-20");
+  assert.deepEqual(past.robots, { index: false, follow: true });
+  const graph = detailGraph(event, today);
+  assert.equal(graph.find(v => v["@type"] === "Event" && "startDate" in v)?.["@type"], "Event");
+  for (const change of [{ start: null }, { city: "" }, { format: "online" as const },
+    { deadlineKind: "submission" as const, sources: ["Devpost"] }]) {
+    assert.deepEqual(detailGraph({ ...event, ...change }, today).map(v => v["@type"]), ["WebPage", "BreadcrumbList"]);
+  }
+});
+
+test("untrusted source text cannot close a JSON-LD script", () => {
+  const input = '</script><img src=x onerror="void 0">';
+  const script = serializeGraph([{ name: input }]);
+  assert.equal(script.includes("<"), false);
+  assert.equal(JSON.parse(script)["@graph"][0].name, input);
+});
+
+test("IndexNow proposes only local changed or removed listings and their affected directories", () => {
+  const state = searchState([event], today);
+  assert.equal(changedUrls({}, state).length, 5);
+  assert.deepEqual(changedUrls(state, state), []);
+  assert.deepEqual(changedUrls({"/stats": "1", "//example.org": "2", "/events/../x": "3"}, {}), []);
+  assert.deepEqual(changedUrls(state, searchState([event], "2026-12-20")).sort(), changedUrls({}, state).sort());
+  assert.ok(changedUrls(state, searchState([{ ...event, title: "更名" }], today)).includes(siteUrl + "/event/a12b0f15"));
+});

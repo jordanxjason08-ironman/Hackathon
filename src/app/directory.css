@@ -1,0 +1,30 @@
+.directory-links,.event-links { display:flex; align-items:center; gap:8px 22px; flex-wrap:wrap; color:#bdbdc7; font-size:14px; }
+.directory-links { padding:18px 0 4px; }
+.directory-links a,.event-links a { display:inline-flex; min-height:40px; align-items:center; }
+.directory-links a[aria-current=page] { color:#fff; box-shadow:inset 0 -2px #f26d78; }
+.event-links { justify-content:space-between; margin:0 0 16px; }
+.event-links .back { margin:0; }
+.event-stamp { font-size:13px; color:#b7b7c2; margin:18px 0; line-height:1.8; }
+.catalog { padding-top:38px; padding-bottom:70px; max-width:1050px; }
+.catalog h1 span { font-size:16px; font-weight:500; margin-left:8px; color:#bdbdc7; }
+.catalog-intro,.catalog-notes p { line-height:1.85; color:#c5c5cf; font-size:15px; max-width:46em; margin:12px 0 20px; }
+.catalog-list { padding:0; list-style:none; border-top:1px solid #37373f; margin:16px 0 40px; }
+.catalog-list li { border-bottom:1px solid #33333b; }
+.catalog-list a { display:grid; align-items:center; grid-template-columns:minmax(0,1fr) minmax(125px,25%) 105px; gap:16px; padding:18px 6px; font-size:14px; line-height:1.6; overflow-wrap:anywhere; }
+.catalog-list a:hover { background:#1d1d23; }
+.catalog-list strong { font-size:16px; font-weight:600; }
+.catalog-list span { display:block; font-size:13px; color:#aeafbb; }
+.catalog-list a>div:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+.catalog-list .registration time { color:#9fe3b2; }
+.catalog-list .submission time { color:#b4cffa; }
+.catalog-notes h2 { font-size:20px; margin:26px 0 0; }
+.catalog-notes a { color:#ffc4c9; }
+@media (max-width:650px) {
+  .catalog { padding-top:26px; }
+  .catalog h1 { font-size:24px; }
+  .catalog-list a { grid-template-columns:minmax(0,1fr) 94px; gap:8px; padding:16px 0; }
+  .catalog-list a>div:nth-child(2) { grid-row:2; grid-column:1/-1; font-size:13px; color:#bdbdc7; }
+  .catalog-list a>div:nth-child(2) span { display:inline; margin-left:12px; }
+  .catalog-list a>div:last-child { grid-column:2; grid-row:1; }
+  .directory-links { gap:3px 18px; }
+}
