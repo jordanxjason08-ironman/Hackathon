@@ -2,7 +2,7 @@
 
 用中文查找国内和全球线上黑客松。选感兴趣的方向，点开封面看赛制、时间和主办方，再去官方页面报名。免费使用，无需注册。
 
-[发现赛事](https://www.51winwin.com/Hackathon) · [国内黑客松](https://www.51winwin.com/Hackathon/events/china) · [全球线上赛事](https://www.51winwin.com/Hackathon/events/online) · [截止日历](https://www.51winwin.com/Hackathon?view=calendar) · [流量看板](https://www.51winwin.com/Hackathon/stats)
+[发现赛事](https://www.51winwin.com/Hackathon) · [国内黑客松](https://www.51winwin.com/Hackathon/events/china) · [全球线上赛事](https://www.51winwin.com/Hackathon/events/online) · [截止日历](https://www.51winwin.com/Hackathon?view=calendar)
 
 [![10 秒使用演示，筛选国内赛事、点开雾客松、核对报名截止日、前往官方报名](docs/media/demo.gif)](docs/media/demo.mp4)
 
@@ -28,7 +28,7 @@
 
 封面优先使用与本场赛事对应的图片，先尝试站内缓存，再尝试来源图片和同一场的历史副本。未找到图片时显示带标记的设计封面。原赛事名称、图片及商标归相应权利人所有。[历史封面来源记录](public/event-covers/provenance.json)可按赛事编号查找。
 
-[匿名流量看板](https://www.51winwin.com/Hackathon/stats)公开展示访客数、浏览量、来源网站、设备类别、热门赛事与最近访问。浏览器本地保存随机标识，看板只展示缩短的匿名编号。清除浏览器数据或换设备可能重复计数。统计接口不保存姓名、完整 IP、完整来源网址、搜索词或原始浏览器标识字符串（User-Agent）。历史记录缺少的字段显示为未知。看板不会识别访客的真实身份。
+赛事浏览无需注册。访问统计仅限站点所有者查看，内容包括访客数、浏览量、来源网站、设备类别、热门赛事与最近访问。浏览器本地保存随机标识，看板只展示缩短的匿名编号。清除浏览器数据或换设备可能重复计数。统计接口不保存姓名、完整 IP、完整来源网址、搜索词或原始浏览器标识字符串（User-Agent）。历史记录缺少的字段显示为未知。看板不会识别访客的真实身份。
 
 ## 本地运行
 

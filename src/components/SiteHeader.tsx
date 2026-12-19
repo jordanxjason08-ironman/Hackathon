@@ -19,11 +19,10 @@ function CurrentNavigation() {
 }
 
 export function SiteHeader() {
-  const pathname = usePathname();
   return (
     <header className="site-header discovery-wrap">
       <Suspense fallback={<Navigation />}><CurrentNavigation /></Suspense>
-      <div className="header-right"><span className="free-note">免费开放 · 无需登录</span><Link className="header-stats" href="/stats" aria-current={pathname === "/stats" ? "page" : undefined}>流量看板</Link></div>
+      <div className="header-right"><span className="free-note">免费开放 · 无需登录</span></div>
     </header>
   );
 }

@@ -51,7 +51,7 @@ test("IndexNow proposes only local changed or removed listings and their affecte
   const state = searchState([event], today);
   assert.equal(changedUrls({}, state).length, 5);
   assert.deepEqual(changedUrls(state, state), []);
-  assert.deepEqual(changedUrls({"/stats": "1", "//example.org": "2", "/events/../x": "3"}, {}), []);
+  assert.deepEqual(changedUrls({"/admin/traffic": "9", "/stats": "1", "//example.org": "2", "/events/../x": "3"}, {}), []);
   assert.deepEqual(changedUrls(state, searchState([event], "2026-12-20")).sort(), changedUrls({}, state).sort());
   assert.ok(changedUrls(state, searchState([{ ...event, title: "更名" }], today)).includes(siteUrl + "/event/a12b0f15"));
 });

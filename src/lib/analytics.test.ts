@@ -73,7 +73,7 @@ test("取主域时不保存 IP、查询词、子域用户名、路径、登录�
 });
 
 test("统计入口仅接受已有页面与匿名标识，停留时长封顶", () => {
-  for (const path of ["/stats", "/stats?range=all", "/api/visit", "/event/1234abcd?name=Bob", "/profile/alice", "//example.org", "/events/alice"]) {
+  for (const path of ["/stats", "/stats?range=all", "/admin/traffic", "/admin/traffic/session", "/api/visit", "/event/1234abcd?name=Bob", "/profile/alice", "//example.org", "/events/alice"]) {
     assert.equal(acceptVisit({ ...home, path }), null);
   }
   for (const path of ["/", "/calendar", "/list", "/events", "/events/ai", "/events/china", "/events/online", "/events/registration", "/event/ab12d435"]) {

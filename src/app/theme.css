@@ -22,8 +22,6 @@
 .site-header { padding: 0; background: transparent; }
 .site-header .brand { font-size: 19px; }
 .site-header .brand > svg { display: block; }
-.header-stats { color: var(--muted); font-size: 12px; white-space: nowrap; }
-.header-stats:hover, .header-stats[aria-current="page"] { color: var(--text); }
 .search .icon { width: 19px; height: 19px; }
 .button-primary { border-color: var(--accent); }
 .button-secondary { min-height: 44px; padding: 11px 22px; }
@@ -127,7 +125,6 @@
   .full-detail-link { min-height: 44px; }
 }
 @media (max-width: 430px) {
-  .header-stats { font-size: 11px; }
   .discovery-calendar-link { display: grid; place-items: center; width: 36px; height: 44px; color: var(--muted); }
   .discovery-calendar-link .icon { width: 18px; height: 18px; }
   .result-actions { gap: 4px; }

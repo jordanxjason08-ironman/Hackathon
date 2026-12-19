@@ -131,6 +131,8 @@ test("搜索、筛选、关闭弹窗与查看流量看板均不重复记浏览�
   page.navigate("/event/1234abcd");
   page.navigate("/stats");
   page.navigate("/stats?range=7");
+  page.navigate("/admin/traffic");
+  page.navigate("/admin/traffic?range=30");
   page.navigate("/?view=calendar");
   page.navigate("/?view=calendar&month=2026-12");
   page.navigate("/events/registration");
