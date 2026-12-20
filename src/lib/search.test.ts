@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { canIndex, detailGraph, detailMeta, directoryEvents, itemList, serializeGraph, siteUrl } from "./search";
-import { changedUrls, searchState } from "./indexnow";
+import { changedUrls, previousForSite, searchState } from "./indexnow";
 import type { EventItem } from "./types";
 
 const today = "2026-12-19";
@@ -49,9 +49,21 @@ test("untrusted source text cannot close a JSON-LD script", () => {
 
 test("IndexNow proposes only local changed or removed listings and their affected directories", () => {
   const state = searchState([event], today);
-  assert.equal(changedUrls({}, state).length, 5);
+  assert.equal(changedUrls({}, state).length, new URL(siteUrl).pathname === "/" ? 6 : 5);
   assert.deepEqual(changedUrls(state, state), []);
   assert.deepEqual(changedUrls({"/admin/traffic": "9", "/stats": "1", "//example.org": "2", "/events/../x": "3"}, {}), []);
   assert.deepEqual(changedUrls(state, searchState([event], "2026-12-20")).sort(), changedUrls({}, state).sort());
   assert.ok(changedUrls(state, searchState([{ ...event, title: "更名" }], today)).includes(siteUrl + "/event/a12b0f15"));
+});
+
+test("a domain migration announces current URLs once and never submits obsolete paths from the old site", () => {
+  const paths = searchState([event], today);
+  const first = changedUrls({}, paths);
+  const saved = { site: "https://previous.example/old", paths: { ...paths, "/event/baad1234": "gone" } };
+  assert.deepEqual(changedUrls(previousForSite(saved), paths), first);
+  assert.deepEqual(changedUrls(previousForSite(paths), paths), first);
+  assert.deepEqual(changedUrls(previousForSite({ site: siteUrl, paths }), paths), []);
+  assert.ok(first.every(url => new URL(url).origin === new URL(siteUrl).origin));
+  assert.equal(first.includes(siteUrl + "/"), new URL(siteUrl).pathname === "/");
+  assert.deepEqual(searchState([], today), {});
 });

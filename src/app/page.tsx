@@ -3,7 +3,7 @@ import { Board } from "@/components/Board";
 import { StructuredData } from "@/components/StructuredData";
 import { todayISO } from "@/lib/dates";
 import { readCache } from "@/lib/store";
-import { homeDescription, homeTitle, pageMeta, siteName, siteUrl } from "@/lib/search";
+import { homeDescription, homeTitle, pageMeta, siteName, homeUrl, siteUrl } from "@/lib/search";
 
 export const dynamic = "force-dynamic";
 
@@ -18,8 +18,8 @@ export default function HomePage() {
   const cache = readCache();
   return <>
     <StructuredData graph={[
-      { "@type": "WebSite", "@id": siteUrl + "#website", url: siteUrl, name: siteName, inLanguage: "zh-CN", description: homeDescription },
-      { "@type": "CollectionPage", url: siteUrl, name: homeTitle, inLanguage: "zh-CN", isPartOf: { "@id": siteUrl + "#website" }, description: homeDescription,
+      { "@type": "WebSite", "@id": homeUrl + "#website", url: homeUrl, name: siteName, inLanguage: "zh-CN", description: homeDescription },
+      { "@type": "CollectionPage", url: homeUrl, name: homeTitle, inLanguage: "zh-CN", isPartOf: { "@id": homeUrl + "#website" }, description: homeDescription,
         hasPart: { "@type": "CollectionPage", name: "赛事目录", url: siteUrl + "/events" } },
     ]} />
     <Suspense fallback={<main className="loading-workspace" id="main-content" aria-busy="true"><p role="status">正在加载黑客松日历…</p><div className="loading-block" aria-hidden="true" /></main>}>

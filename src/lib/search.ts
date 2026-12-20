@@ -5,7 +5,8 @@ import { displayTitle, placeLine } from "./present";
 import type { EventItem } from "./types";
 
 export const siteName = "黑客松日历";
-export const siteUrl = (process.env.HACKATHON_SITE_URL || "https://www.51winwin.com/Hackathon").replace(/\/+$/, "");
+export const siteUrl = (process.env.HACKATHON_SITE_URL || "https://hackathon.51winwin.com").replace(/\/+$/, "");
+export const homeUrl = new URL(siteUrl).href;
 export const homeTitle = "黑客松日历｜国内黑客松、全球线上赛事与报名截止日期";
 export const homeDescription = "用中文查找国内和全球线上黑客松。按 AI、硬件、开源等方向筛选，查看报名截止日、作品提交时间、举办地点和官方报名入口。免费使用，无需注册。";
 export const eventPath = (id: string) => "/event/" + encodeURIComponent(id);
@@ -62,7 +63,7 @@ export function description(event: EventItem, today: string) {
 }
 
 export function pageMeta(path: string, title: string, description: string, image?: string, index = true): Metadata {
-  const url = siteUrl + path;
+  const url = path ? siteUrl + path : homeUrl;
   const poster = image || siteUrl + "/share.png";
   return {
     title, description,
@@ -81,7 +82,7 @@ export function detailMeta(event: EventItem, today: string) {
 export function breadcrumb(entries: [string, string][]) {
   return {
     "@type": "BreadcrumbList", itemListElement: entries.map(([name, path], index) => ({
-      "@type": "ListItem", position: index + 1, name, item: siteUrl + path,
+      "@type": "ListItem", position: index + 1, name, item: path ? siteUrl + path : homeUrl,
     })),
   };
 }
@@ -96,7 +97,7 @@ export function detailGraph(event: EventItem, today: string) {
   const name = eventTitle(event), original = displayTitle(event.title);
   const source = safeEventUrl(event.url) || undefined;
   const info = { name, alternateName: original !== name ? original : undefined, description: description(event, today), image: eventImage(event), url };
-  const page = { "@type": "WebPage", ...info, inLanguage: "zh-CN", citation: source, isPartOf: { "@id": siteUrl + "#website" } };
+  const page = { "@type": "WebPage", ...info, inLanguage: "zh-CN", citation: source, isPartOf: { "@id": homeUrl + "#website" } };
   const trail = breadcrumb([[siteName, ""], ["赛事目录", "/events"], [name, path]]);
   // Only describe a physical Event when the source gives a date and a location.
   // Submission periods, application windows and unverified dates are not start dates.

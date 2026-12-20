@@ -11,6 +11,16 @@ const data = path.join(process.cwd(), "data");
 const stateFile = path.join(data, "indexnow-state.json");
 const fingerprint = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 type State = Record<string, string>;
+const rootSite = new URL(siteUrl).pathname === "/";
+
+// Path-only snapshots from the previous site must not suppress discovery on a new host.
+export function previousForSite(saved: unknown): State {
+  if (!saved || typeof saved !== "object" || !("site" in saved) || saved.site !== siteUrl) return {};
+  if (!("paths" in saved) || !saved.paths || typeof saved.paths !== "object" || Array.isArray(saved.paths)) {
+    throw new Error("无法读取本站索引记录，请核对备份后重试。");
+  }
+  return saved.paths as State;
+}
 
 export function searchState(events: EventItem[], today: string): State {
   const rows = directoryEvents(events, today);
@@ -20,12 +30,14 @@ export function searchState(events: EventItem[], today: string): State {
     const group = directoryEvents(rows, today, guide.slug);
     if (group.length) state[guidePath(guide.slug)] = fingerprint(group.map(e => state[eventPath(e.id)]));
   }
+  // Subdirectory validation only covers URLs below its key file's directory.
+  if (rootSite && rows.length) state["/"] = fingerprint([siteUrl, state["/events"]]);
   return state;
 }
 
 export function changedUrls(previous: State, next: State) {
   return [...new Set([...Object.keys(previous), ...Object.keys(next)])]
-    .filter(key => /^\/(?:event\/[a-f0-9]{8}|events(?:\/(?:china|online|registration|ai))?)$/.test(key) && previous[key] !== next[key])
+    .filter(key => ((rootSite && key === "/") || /^\/(?:event\/[a-f0-9]{8}|events(?:\/(?:china|online|registration|ai))?)$/.test(key)) && previous[key] !== next[key])
     .map(key => siteUrl + key);
 }
 
@@ -41,11 +53,11 @@ export async function submitUpdates() {
   const key = indexNowKey();
   if (!key) return { submitted: 0, status: "disabled" };
   return withRefreshLock(async () => {
-    const previous: State = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, "utf8")) : {};
+    const previous = fs.existsSync(stateFile) ? previousForSite(JSON.parse(fs.readFileSync(stateFile, "utf8"))) : {};
     const next = searchState(readCacheForUpdate().events, todayISO());
     const urlList = changedUrls(previous, next);
     if (!urlList.length) return { submitted: 0, status: "unchanged" };
-    if (!Object.keys(next).length || urlList.length > 10000) throw new Error("请检查赛事索引数量，已暂停提交。");
+    if (!Object.keys(next).some(key => key.startsWith("/event/")) || urlList.length > 10000) throw new Error("请检查赛事索引数量，已暂停提交。");
     const response = await fetch("https://api.indexnow.org/indexnow", {
       method: "POST", signal: AbortSignal.timeout(10000), redirect: "error",
       headers: { "Content-Type": "application/json; charset=utf-8" },
@@ -55,7 +67,7 @@ export async function submitUpdates() {
     if (response.status !== 200 && response.status !== 202) throw new Error("IndexNow HTTP " + response.status);
     const tmp = path.join(data, ".update-" + randomUUID() + ".tmp");
     try {
-      fs.writeFileSync(tmp, JSON.stringify(next), { flag: "wx", mode: 0o600 });
+      fs.writeFileSync(tmp, JSON.stringify({ site: siteUrl, paths: next }), { flag: "wx", mode: 0o600 });
       fs.renameSync(tmp, stateFile);
     } finally {
       if (fs.existsSync(tmp)) fs.unlinkSync(tmp);

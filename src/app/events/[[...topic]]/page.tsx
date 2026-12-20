@@ -7,7 +7,7 @@ import { eventTitle, getDeadlineMeta } from "@/lib/calendar";
 import { todayISO } from "@/lib/dates";
 import { placeLine } from "@/lib/present";
 import { readCache } from "@/lib/store";
-import { breadcrumb, directoryEvents, eventPath, guidePath, guides, itemList, pageMeta, siteName, siteUrl } from "@/lib/search";
+import { breadcrumb, directoryEvents, eventPath, guidePath, guides, itemList, pageMeta, siteName, homeUrl, siteUrl } from "@/lib/search";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ topic?: string[] }> };
@@ -33,7 +33,7 @@ export default async function Directory({ params }: Props) {
   return <main id="main-content" className="catalog discovery-wrap">
     <StructuredData graph={[
       { "@type": "CollectionPage", name: guide.title, description: guide.intro, url: siteUrl + path, inLanguage: "zh-CN",
-        isPartOf: { "@id": siteUrl + "#website" }, mainEntity: itemList(events) },
+        isPartOf: { "@id": homeUrl + "#website" }, mainEntity: itemList(events) },
       breadcrumb(trail),
     ]} />
     <h1>{guide.title} <span>{events.length} 场</span></h1>
