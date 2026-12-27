@@ -49,7 +49,7 @@ test("untrusted source text cannot close a JSON-LD script", () => {
 
 test("IndexNow proposes only local changed or removed listings and their affected directories", () => {
   const state = searchState([event], today);
-  assert.equal(changedUrls({}, state).length, new URL(siteUrl).pathname === "/" ? 6 : 5);
+  assert.equal(changedUrls({}, state).length, new URL(siteUrl).pathname === "/" ? 12 : 11);
   assert.deepEqual(changedUrls(state, state), []);
   assert.deepEqual(changedUrls({"/admin/traffic": "9", "/stats": "1", "//example.org": "2", "/events/../x": "3"}, {}), []);
   assert.deepEqual(changedUrls(state, searchState([event], "2026-12-20")).sort(), changedUrls({}, state).sort());
@@ -66,4 +66,28 @@ test("a domain migration announces current URLs once and never submits obsolete 
   assert.ok(first.every(url => new URL(url).origin === new URL(siteUrl).origin));
   assert.equal(first.includes(siteUrl + "/"), new URL(siteUrl).pathname === "/");
   assert.deepEqual(searchState([], today), {});
+});
+
+test("bilingual variants link back to each other and share only authoritative deadline types", () => {
+  const e = { ...event, id: "f7260865", title: "Build on SGLang 线上黑客松", format: "online" as const, deadlineKind: "submission" as const };
+  const zh = detailMeta(e, today), en = detailMeta(e, today, true);
+  assert.equal(en.alternates?.canonical, siteUrl + "/en/event/f7260865");
+  assert.deepEqual(zh.alternates?.languages, en.alternates?.languages);
+  assert.equal(en.alternates?.languages?.["zh-CN"], zh.alternates?.canonical);
+  assert.equal(en.alternates?.languages?.en, en.alternates?.canonical);
+  assert.match(String(en.title), /Build on SGLang Online Hackathon.*Submission deadline/);
+  assert.doesNotMatch(String(en.title), /Registration/);
+  assert.equal(itemList([e], true).itemListElement[0].url, en.alternates?.canonical);
+  assert.equal(detailGraph(e, today, true).some(row => row["@type"] === "Event"), false);
+  assert.deepEqual(changedUrls({"/en/admin":"1","/en/events/foo":"2","/en/../stats":"3"}, {}), []);
+});
+
+test("topic membership and IndexNow updates match in both languages", () => {
+  const e = { ...event, sectors: ["学生", "硬件", "Web3"] };
+  const state = searchState([e], today);
+  for (const slug of ["students","hardware","web3"]) {
+    assert.equal(directoryEvents([e], today, slug).length, 1);
+    for (const prefix of ["", "/en"]) assert.ok(changedUrls({}, state).includes(siteUrl + prefix + "/events/" + slug));
+  }
+  assert.deepEqual(changedUrls(state, searchState([e], today)), []);
 });

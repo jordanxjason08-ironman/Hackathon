@@ -107,3 +107,18 @@ export function useEventRefresh(initialCache: CacheFile) {
 
   return { cache, busy, status, outcome, refresh, cancel };
 }
+
+export function refreshMessage(status: string, outcome: RefreshOutcome) {
+  if (outcome === "progress") return "Checking event sources…";
+  if (outcome === "success") {
+    const failures = status.match(/(\d+) 个来源更新失败/);
+    if (failures) return "Updated with " + failures[1] + " unavailable source(s). Try again later.";
+    return status.includes("connpass") ? "Events updated. connpass is still pending." : "Events updated.";
+  }
+  if (outcome === "cancelled") return "Stopped waiting. The update may continue. Your filters and results are saved on this page.";
+  const reason = status.includes("已有更新") ? "An update is already in progress." :
+    status.includes("3 分钟") ? "Stopped waiting after three minutes. The update may continue." :
+    status.includes("全部失败") ? "No event sources responded successfully." :
+    status.includes("HTTP") ? "The server declined the update." : "The refresh did not finish. Check your connection.";
+  return reason + " Your results and filters are unchanged. Try again later.";
+}

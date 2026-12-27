@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { englishSummary, englishTitle } from "./english";
 import { directoryEvents, eventPath, guidePath, guides, siteUrl } from "./search";
 import { readCacheForUpdate } from "./store";
 import { withRefreshLock } from "./refresh-lock";
@@ -25,19 +26,25 @@ export function previousForSite(saved: unknown): State {
 export function searchState(events: EventItem[], today: string): State {
   const rows = directoryEvents(events, today);
   const state: State = {};
-  for (const event of rows) state[eventPath(event.id)] = fingerprint(event);
+  for (const event of rows) {
+    state[eventPath(event.id)] = fingerprint(["bilingual-v1", event]);
+    state["/en" + eventPath(event.id)] = fingerprint([event, englishTitle(event), englishSummary(event)]);
+  }
   for (const guide of guides) {
     const group = directoryEvents(rows, today, guide.slug);
-    if (group.length) state[guidePath(guide.slug)] = fingerprint(group.map(e => state[eventPath(e.id)]));
+    if (group.length) for (const prefix of ["", "/en"]) {
+      state[prefix + guidePath(guide.slug)] = fingerprint(group.map(e => state[prefix + eventPath(e.id)]));
+    }
   }
   // Subdirectory validation only covers URLs below its key file's directory.
   if (rootSite && rows.length) state["/"] = fingerprint([siteUrl, state["/events"]]);
+  if (rows.length) state["/en"] = fingerprint([siteUrl, state["/en/events"]]);
   return state;
 }
 
 export function changedUrls(previous: State, next: State) {
   return [...new Set([...Object.keys(previous), ...Object.keys(next)])]
-    .filter(key => ((rootSite && key === "/") || /^\/(?:event\/[a-f0-9]{8}|events(?:\/(?:china|online|registration|ai))?)$/.test(key)) && previous[key] !== next[key])
+    .filter(key => ((rootSite && key === "/") || key === "/en" || /^(?:\/en)?\/(?:event\/[a-f0-9]{8}|events(?:\/(?:china|online|registration|ai|hardware|students|web3))?)$/.test(key)) && previous[key] !== next[key])
     .map(key => siteUrl + key);
 }
 

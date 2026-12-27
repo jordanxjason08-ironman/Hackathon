@@ -1,3 +1,4 @@
+import { useCopy } from "./Locale";
 import type { SourceReport } from "@/lib/types";
 
 const messages: Record<string, string> = {
@@ -14,11 +15,60 @@ const messages: Record<string, string> = {
 };
 
 export function SourceReports({ report }: { report: SourceReport[] }) {
-  const visible = report.filter(row => row.kept > 0 || row.error !== undefined);
+  const { en, t } = useCopy();
+  const visible = report.filter((row) => row.kept > 0 || row.error !== undefined);
   if (!visible.length) return null;
-  return <details className="source-report"><summary>赛事来源 · {visible.length} 个来源</summary><ul>{visible.map(row => {
-    const url = row.source === "connpass" ? "https://connpass.com/" : row.source === "ETHGlobal（Ethereal 日历）" ? "https://ethereal.news/calendar/" : row.source === "ETHGlobal" ? "https://ethglobal.com/events" : null;
-    const error = row.error === undefined ? null : messages[row.error] || (/HTTP 403/.test(row.error) ? "来源拒绝访问，请稍后更新或查看原站" : "此次未取得数据，请稍后更新或查看原站");
-    return <li key={row.source}><span>{url ? <a href={url} target="_blank" rel="noopener noreferrer">{row.source}</a> : row.source}</span><span className={error ? "source-unavailable" : undefined}>{error ? `${row.kept > 0 ? `${row.kept} 场 · ` : ""}${error}` : `${row.kept} 场`}</span></li>;
-  })}</ul></details>;
+  return (
+    <details className="source-report">
+      <summary>{en ? "Event sources · " + visible.length : "赛事来源 · " + visible.length + " 个来源"}</summary>
+      <ul>
+        {visible.map((row) => {
+          const url =
+            row.source === "connpass"
+              ? "https://connpass.com/"
+              : row.source === "ETHGlobal（Ethereal 日历）"
+                ? "https://ethereal.news/calendar/"
+                : row.source === "ETHGlobal"
+                  ? "https://ethglobal.com/events"
+                  : null;
+          const error =
+            row.error === undefined
+              ? null
+              : messages[row.error] ||
+                (/HTTP 403/.test(row.error)
+                  ? "来源拒绝访问，请稍后更新或查看原站"
+                  : "此次未取得数据，请稍后更新或查看原站");
+          return (
+            <li key={row.source}>
+              <span>
+                {url ? (
+                  <a href={url} target="_blank" rel="noopener noreferrer">
+                    {t(row.source)}
+                  </a>
+                ) : (
+                  t(row.source)
+                )}
+              </span>
+              <span className={error ? "source-unavailable" : undefined}>
+                {en
+                  ? [
+                      row.kept + " events",
+                      error
+                        ? row.error === "CONNPASS_API_KEY_MISSING"
+                          ? "Awaiting access"
+                          : "Source unavailable or incomplete. Check the original site."
+                        : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : error
+                    ? `${row.kept > 0 ? `${row.kept} 场 · ` : ""}${error}`
+                    : `${row.kept} 场`}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useCopy } from "@/components/Locale";
 import { useRouter } from "next/navigation";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH || "";
@@ -27,26 +28,29 @@ export function rememberPlace(eventId: string) {
 }
 
 export function BackLink() {
+
+  const { en, path } = useCopy();
   const router = useRouter();
   return (
     <a
       className="back"
-      href={`${BASE}/`}
+      href={BASE + path("/")}
       onClick={(event) => {
         event.preventDefault();
         let saved: string | null = null, from: string | null = null;
         try { saved = sessionStorage.getItem(RETURN_KEY); from = sessionStorage.getItem(FROM_LIST_KEY); } catch {}
         const id = window.location.pathname.split("/").filter(Boolean).pop();
-        if (from && from === id && window.history.length > 1) {
+        if (saved?.split("?")[0] !== path("/")) saved = null;
+        if (saved && from && from === id && window.history.length > 1) {
           try { sessionStorage.removeItem(FROM_LIST_KEY); } catch {}
           router.back();
           return;
         }
         if (saved) router.push(saved, { scroll: false });
-        else router.push("/", { scroll: false });
+        else router.push(path("/"), { scroll: false });
       }}
     >
-      返回赛事
+      {en ? "Back to events" : "返回赛事"}
     </a>
   );
 }

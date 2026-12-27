@@ -1,3 +1,4 @@
+import { english, englishSummary, englishTitle } from "./english";
 import type { AgeGroup, DeadlineKind, EventFormat, EventItem } from "./types";
 import { displayTitle } from "./present";
 
@@ -82,7 +83,7 @@ export function filterCalendarEvents(events: EventItem[], filters: CalendarFilte
     if (filters.country && filters.country !== "全部" && event.country !== filters.country) return false;
     if (filters.deadlineKind !== "all" && event.deadlineKind !== filters.deadlineKind) return false;
     if (query) {
-      const text = [event.title, event.titleZh, event.organizer, event.summary, ...event.sectors].join(" ").toLowerCase();
+      const text = [event.title, event.titleZh, event.organizer, event.summary, ...event.sectors, englishTitle(event), englishSummary(event), english(event.organizer), english(event.city), english(event.country), ...event.sectors.map(english)].join(" ").toLowerCase();
       if (!text.includes(query)) return false;
     }
     const deadline = getDeadlineMeta(event, today);

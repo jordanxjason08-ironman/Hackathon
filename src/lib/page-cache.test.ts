@@ -31,12 +31,12 @@ for (const view of ["discovery", "calendar"]) test(`the actual page and Board pr
     "@/lib/discovery": discovery, "./calendar/useEventRefresh": { useEventRefresh },
     "./CalendarBoard": { CalendarBoard: visible }, "./discovery/DiscoveryBoard": { DiscoveryBoard: visible },
   });
-  const page = load("../app/page.tsx", {
+  const page = load("../components/Home.tsx", {
     react: React, "react/jsx-runtime": jsx, "@/components/Board": board,
-    "@/lib/search": search, "@/components/StructuredData": { StructuredData },
+    "@/lib/search": search, "@/lib/discovery": discovery, "@/components/StructuredData": { StructuredData },
     "@/lib/dates": { todayISO: () => "2026-12-12" }, "@/lib/store": { readCache: () => cache },
   });
-  const html = renderToStaticMarkup(React.createElement(page.default as React.ComponentType));
+  const html = renderToStaticMarkup(React.createElement(page.Home as React.ComponentType));
   assert.ok(html.includes("每月1日和16日03:00自动更新"));
   assert.ok(html.includes("2026/12/11 21:57:37"));
 });

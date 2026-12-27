@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { todayISO } from "@/lib/dates";
-import { directoryEvents, eventImage, eventPath, guidePath, guides, homeUrl, siteUrl } from "@/lib/search";
+import { directoryEvents, eventImage, eventPath, guidePath, guides, languages, siteUrl } from "@/lib/search";
 import { readCache } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -8,13 +8,17 @@ export const dynamic = "force-dynamic";
 export default function sitemap(): MetadataRoute.Sitemap {
   const { events } = readCache(), today = todayISO();
   const listings = directoryEvents(events, today);
+  const pair = (path: string, image?: string) => {
+    const variants = languages(path);
+    return [variants["zh-CN"], variants.en].map(url => ({
+      url, alternates: { languages: variants },
+      images: image?.startsWith(siteUrl + "/") ? [image] : undefined,
+    }));
+  };
   return [
-    { url: homeUrl },
+    ...pair(""),
     ...guides.filter(g => directoryEvents(listings, today, g.slug).length)
-      .map(g => ({ url: siteUrl + guidePath(g.slug) })),
-    ...listings.map(event => {
-      const image = eventImage(event);
-      return { url: siteUrl + eventPath(event.id), images: image?.startsWith(siteUrl + "/") ? [image] : undefined };
-    }),
+      .flatMap(g => pair(guidePath(g.slug))),
+    ...listings.flatMap(event => pair(eventPath(event.id), eventImage(event))),
   ];
 }

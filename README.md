@@ -1,8 +1,8 @@
-# 黑客松日历
+# 黑客松日历 · Hackathon Calendar
 
-用中文查找国内和全球线上黑客松。选感兴趣的方向，点开封面看赛制、时间和主办方，再去官方页面报名。免费使用，无需注册。
+用中文或英文查找国内和全球线上黑客松。选感兴趣的方向，点开封面看赛制、时间和主办方，再去官方页面报名。免费使用，无需注册。
 
-[发现赛事](https://hackathon.51winwin.com/) · [国内黑客松](https://hackathon.51winwin.com/events/china) · [全球线上赛事](https://hackathon.51winwin.com/events/online) · [截止日历](https://hackathon.51winwin.com/?view=calendar)
+[English site](https://hackathon.51winwin.com/en) · [English guide](README.en.md) · [发现赛事](https://hackathon.51winwin.com/) · [国内黑客松](https://hackathon.51winwin.com/events/china) · [全球线上赛事](https://hackathon.51winwin.com/events/online) · [截止日历](https://hackathon.51winwin.com/?view=calendar)
 
 [![10 秒使用演示，筛选国内赛事、点开雾客松、核对报名截止日、前往官方报名](docs/media/demo.gif)](docs/media/demo.mp4)
 
@@ -65,6 +65,6 @@ npm run dev
 
 ## 公开数据入口
 
-[赛事目录](https://hackathon.51winwin.com/events) · [赛事数据](https://hackathon.51winwin.com/events.json) · [站点地图](https://hackathon.51winwin.com/sitemap.xml) · [面向检索工具的说明](https://hackathon.51winwin.com/llms.txt)
+[赛事目录](https://hackathon.51winwin.com/events) · [赛事数据](https://hackathon.51winwin.com/events.json) · [RSS 订阅](https://hackathon.51winwin.com/feed.xml) · [站点地图](https://hackathon.51winwin.com/sitemap.xml) · [面向检索工具的说明](https://hackathon.51winwin.com/llms.txt)
 
 赛事数据包含标题、摘要、形式、地点、来源、报名入口和日期类型。`deadlineType` 为 `registration`、`submission` 或 `unknown`。有精确时刻时，`deadlineAt` 使用带时区的时间戳。请保留来源链接，勿把未知日期解读为报名开放。

@@ -57,3 +57,18 @@ test("legacy strict URLs still exclude unknown, submission-only and ended events
   assert.deepEqual(run("open=1&expired=1"), ["known"]);
   assert.deepEqual(run("expired=1"), ["known", "unknown", "submission", "ended"]);
 });
+
+import { LocaleProvider } from "../components/Locale";
+import { englishTitle } from "./english";
+
+test("English content is readable before hydration and dates do not imply registration", () => {
+  const e = { ...base, id:"a24e57c1", title: "QwenPaw 开发大赛", titleZh:"QwenPaw 开发大赛", deadlineKind:"submission" as const, end: null };
+  const view = createElement(DiscoveryDetails, { event:e, today:"2026-12-11", variant:"page" });
+  const html = renderToStaticMarkup(createElement(LocaleProvider, {en:true, children:view}));
+  assert.ok(html.includes(englishTitle(e)));
+  assert.ok(html.includes("Submission deadline"));
+  assert.ok(html.includes("Check the rules"));
+  assert.ok(!html.includes("Register on the official site"));
+  const filters = parseDiscoveryQuery(new URLSearchParams("q=Developer+Challenge")).filters;
+  assert.deepEqual(filterCalendarEvents([e], filters, "2026-12-11"), [e]);
+});

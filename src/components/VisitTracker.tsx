@@ -44,7 +44,7 @@ function visitSource() {
 }
 
 function VisitObserver() {
-  const pathname = usePathname();
+  const pathname = usePathname().replace(/^\/en(?=\/|$)/, "") || "/";
   const search = useSearchParams();
   const view = search.get("view");
   const home = view === "calendar" || view === "list" ? "/" + view : "/";

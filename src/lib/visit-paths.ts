@@ -6,6 +6,9 @@ export const visitPages = new Map([
   ["/events", "赛事目录"],
   ["/events/china", "国内黑客松"],
   ["/events/online", "全球线上黑客松"],
+  ["/events/students", "学生黑客松"],
+  ["/events/web3", "Web3 黑客松"],
+  ["/events/hardware", "硬件黑客松"],
   ["/events/ai", "AI 黑客松"],
   ["/events/registration", "报名截止日历"],
 ]);
