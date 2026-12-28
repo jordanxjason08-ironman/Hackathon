@@ -38,8 +38,8 @@ function Invitation({
       <p id="gh-note">
         {signingIn
           ? t(
-              "开启同步后，只有你点击「愿意」才会给本项目加星。同步最长 8 小时，可随时关闭。",
-              "Sync lasts up to 8 hours. Only choosing “Yes” stars this project. You can turn sync off anytime.",
+              "同步授权最长 90 天，期间按需自动续期，可随时关闭。只有点击「愿意」才会加星。",
+              "Access refreshes as needed for up to 90 days. Turn sync off anytime. Only “Yes” adds a Star.",
             )
           : t("你的支持能帮更多人发现比赛。", "Your support helps others find hackathons.")}
       </p>
@@ -92,11 +92,23 @@ export function GithubAccount() {
   useEffect(() => {
     const until = account?.syncUntil;
     if (!until) return;
-    const timer = setTimeout(
-      () => setAccount((a) => (a?.syncUntil === until ? { ...a, syncUntil: null } : a)),
-      Math.max(0, until - Date.now()),
-    );
-    return () => clearTimeout(timer);
+    // Browsers clamp timers longer than about 25 days.
+    let timer: ReturnType<typeof setTimeout>;
+    function schedule() {
+      clearTimeout(timer);
+      const remaining = until! - Date.now();
+      if (remaining > 0) timer = setTimeout(schedule, Math.min(remaining, 2147483647));
+      else
+        setAccount((a) =>
+          a && a.syncUntil === until ? { ...a, login: null, syncUntil: null, starred: false } : a,
+        );
+    }
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", schedule);
+    };
   }, [account?.syncUntil]);
   const dismissKey = "calendar.star.dismissed." + login;
   function close() {
@@ -208,7 +220,7 @@ export function GithubAccount() {
           "X-Login": login || "",
           ...(action === "star" ? { "X-Star-Confirm": repository } : {}),
         },
-        signal: AbortSignal.timeout(action === "star" ? 31000 : 8000),
+        signal: AbortSignal.timeout(action === "star" ? 49000 : 8000),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -218,6 +230,14 @@ export function GithubAccount() {
           sync: t(
             "同步已关闭或过期，未加星。请在账号中重新开启。",
             "Sync is off or expired. No Star added. Enable sync in your account.",
+          ),
+          renew: t(
+            "GitHub 暂时无法续期，未加星。请稍后重试。",
+            "GitHub could not refresh access. No Star added. Try again later.",
+          ),
+          storage: t(
+            "无法读取或保存账号状态。请刷新后核对，报名资料仍在本机。",
+            "Could not load or save your account. Refresh to check. Your registration data stays on this device.",
           ),
           busy: t(
             "账号请求处理中，请稍后刷新查看结果。",
@@ -341,14 +361,17 @@ export function GithubAccount() {
                 <p role="status">
                   {sync
                     ? t("Star 同步已开启，至 ", "Star sync is on until ") +
-                      new Date(account.syncUntil!).toLocaleTimeString(en ? "en" : "zh-CN", {
+                      new Date(account.syncUntil!).toLocaleString(en ? "en" : "zh-CN", {
+                        year: "numeric",
+                        month: "short",
+                        day: "numeric",
                         hour: "2-digit",
                         minute: "2-digit",
                       }) +
                       t("。关闭同步不会取消已点的 Star。", ". Turning it off keeps existing Stars.")
                     : t(
-                        "Star 同步未开启。开启后仍需你确认才会加星。",
-                        "Star sync is off. You’ll still choose whether to star the project.",
+                        "同步最长 90 天，按需自动续期。开启后仍需你确认才会加星。",
+                        "Sync is off. Access refreshes as needed for up to 90 days. You still choose whether to star.",
                       )}
                 </p>
                 <button

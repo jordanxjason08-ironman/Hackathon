@@ -31,12 +31,12 @@ node --import tsx scripts/registration/local.cjs --site
 
 点击右上角「GitHub 登录」，可选「登录并开启 Star 同步」或「仅登录，不开启同步」。仅登录使用身份应用，开启同步使用具备 Starring 读写权限的应用。任一授权都不会直接加星。开启后，在邀请框点「愿意，在 GitHub 上点 Star」才会同步到[本项目](https://github.com/jordanxjason08-ironman/Hackathon)。未开启同步时可到 GitHub 手动加星。点击「暂时不用」不影响任何报名功能。可在账号内再选「支持项目」、开启或关闭同步。
 
-同步凭据仅在服务端当前会话内存中保留，最长 8 小时。退出、关闭同步、会话过期或服务重启会停止同步，不撤销已有 Star。应用授权也可在 GitHub 设置中撤销。不读取或同步个人报名信息。
+每次同步授权最长 90 天，账号菜单显示本地到期日期。只有主动确认加星时才按需刷新 GitHub 凭据。续期不会推迟第 90 天的到期时间。退出、关闭同步、撤销授权或到期后停止同步，不撤销已有 Star。到期后如需继续，请重新登录并开启同步。仅登录仍为 8 小时。应用授权也可在 GitHub 设置中撤销。不读取或同步个人报名信息。
 
-自行部署可省略 GitHub 功能。启用时分别注册登录应用和 Star 应用，回调均为站点根路径加 `/api/account/github/callback`。登录应用无需附加权限，第二个应用需要用户的 Starring 读写权限。将两组凭据保存在项目之外的受限 JSON 文件中，顶层 login 和 star 对象各有 id 和 secret 两个字段。配置 HACKATHON_GITHUB_CONFIG 指向其绝对路径，并配置 HACKATHON_SITE_URL。关闭授权回调的访问日志。会话保留在单进程内存，重启后需重新登录。
+自行部署可省略 GitHub 功能。启用时分别注册登录应用和 Star 应用，回调均为站点根路径加 `/api/account/github/callback`。登录应用无需附加权限，第二个应用需要用户的 Starring 读写权限。将两组凭据保存在项目之外的受限 JSON 文件中，顶层 login 和 star 对象各有 id 和 secret 两个字段。配置 HACKATHON_GITHUB_CONFIG 指向其绝对路径，并配置 HACKATHON_SITE_URL。关闭授权回调的访问日志。正式站跨重启使用加密会话。设置 HACKATHON_GITHUB_SESSION_DIR 指向站外的私有持久目录（权限 0700），在配置文件路径后加 .session-key 放置独立的 32 字节随机密钥文件（权限 0600），使用同一把密钥和 Python 3 文件锁。维护时不要覆盖密钥或将其与会话备份混存。未设置目录时仅使用内存，重启失效。授权回调需指向发起时的实例。
 
 ## English
 
-After applying on the organizer’s site, mark the event as registered and follow its results in My events. Profile details and registrations stay in this browser. GitHub login is optional. Choose sign-in alone or enable Star sync at sign-in or later in your account. Only explicitly choosing “Yes” stars this repository. Sync lasts up to 8 hours in server memory. Signing out or turning off sync does not undo a Star. Registration works without either option.
+After applying on the organizer’s site, mark the event as registered and follow its results in My events. Profile details and registrations stay in this browser. GitHub login is optional. Choose sign-in alone or enable Star sync at sign-in or later in your account. Only explicitly choosing “Yes” stars this repository. Sync lasts up to 90 days. Access refreshes on demand only when you choose to star. At the end of the term, sign in again to reauthorize. Signing out or turning off sync does not undo a Star. Registration works without either option.
 
 For assisted entry, install Chrome, Git and Node.js 22+, then run the commands above on your computer. Open Registration helper → Connect helper → Open in Chrome. Navigate to the participant form in that separate window, sign in yourself if necessary and keep the form in the newest tab. Return to the calendar, choose Scan form, review the destination and explicitly select values. The local tool fills matching empty inputs without submitting. Review everything on the external site, which may autosave. Never submit sample data. Save your draft before closing the separate browser and stopping the tool with Ctrl+C. If the form cannot be matched, use individual copy buttons.
