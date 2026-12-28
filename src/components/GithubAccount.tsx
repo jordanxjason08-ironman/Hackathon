@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useCopy } from "./Locale";
+import { rememberAccount, onGuestReturn } from "./guest-return";
 import { Icon } from "./Icon";
 import { MemberForm, type Account } from "./MemberForm";
 
@@ -83,16 +84,16 @@ function Invitation({
 export function GithubAccount() {
   const { en, t } = useCopy();
   const [account, setAccount] = useState<Account | null>(null);
-  const [view, setView] = useState<"member" | "link" | "login" | "account" | "prompt" | "notice" | null>(
-    null,
-  );
+  const [view, setView] = useState<
+    "register" | "member" | "link" | "login" | "account" | "prompt" | "notice" | null
+  >(null);
   const [message, say] = useState("");
   const [busy, setBusy] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const login = account?.login;
   const name = account?.nickname || (login ? "@" + login : "");
   const local = account?.linked === false && !!login;
-  const member = view === "member" || view === "link";
+  const member = view === "register" || view === "member" || view === "link";
   const sync = !!account?.syncUntil && account.syncUntil > Date.now();
   useEffect(() => {
     const until = account?.syncUntil;
@@ -133,12 +134,13 @@ export function GithubAccount() {
   useEffect(() => {
     if (view) {
       dialog.current?.showModal();
-      if (view === "prompt" || view === "login")
+      if (view === "prompt" || view === "login" || view === "register")
         dialog.current?.querySelector<HTMLElement>("#gh-heading")?.focus({ preventScroll: true });
     } else dialog.current?.close();
   }, [view]);
   useEffect(() => {
     let active = true;
+    let cancelInvite: (() => void) | undefined;
     const hash = location.hash;
     const result = hash.startsWith("#github-") ? hash.slice(8) : "";
     if (result) history.replaceState(history.state, "", location.pathname + location.search);
@@ -190,6 +192,10 @@ export function GithubAccount() {
         const data: Account = await res.json();
         if (!active) return;
         setAccount(data);
+        if (data.login) rememberAccount();
+        else if (!result && data.login === null && data.enabled && data.passwordEnabled) {
+          cancelInvite = onGuestReturn(() => setView((current) => current ?? "register"));
+        }
         if (result && Object.hasOwn(messages, result)) {
           let dismissed = false,
             requested = false;
@@ -220,6 +226,7 @@ export function GithubAccount() {
     void load();
     return () => {
       active = false;
+      cancelInvite?.();
     };
   }, [en]);
   async function act(action: Action) {
@@ -369,6 +376,7 @@ export function GithubAccount() {
         {member ? (
           <MemberForm
             link={view === "link"}
+            registerFirst={view === "register"}
             login={login}
             githubIcon={<GithubIcon />}
             github={() => setView("login")}
@@ -376,6 +384,7 @@ export function GithubAccount() {
             busy={busy}
             setBusy={setBusy}
             complete={(value) => {
+              rememberAccount();
               setAccount(value);
               setView(null);
             }}

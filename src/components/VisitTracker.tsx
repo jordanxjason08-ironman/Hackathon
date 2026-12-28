@@ -6,6 +6,21 @@ import { isVisitPath, sourceDomain } from "@/lib/visit-paths";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
+// Capture once per document, before tracking can create a first-time visitor ID.
+// Both Suspense boundaries can hydrate first. Never send an ID to the account API.
+let previousVisit: boolean | undefined;
+export function visitedBeforeThisPage() {
+  if (previousVisit === undefined) {
+    try {
+      previousVisit = /^[a-f0-9]{32}$/.test(localStorage.getItem("hackathon-vid") || "") ||
+        localStorage.getItem("calendar.visited") === "1";
+    } catch {
+      previousVisit = false;
+    }
+  }
+  return previousVisit;
+}
+
 function randomId() {
   const bytes = new Uint8Array(16);
   crypto.getRandomValues(bytes);
@@ -62,6 +77,7 @@ function VisitObserver() {
     let vid = "";
     let sid = "";
     try {
+      visitedBeforeThisPage();
       vid = storedId(localStorage, "hackathon-vid");
       sid = storedId(sessionStorage, "hackathon-sid");
     } catch {

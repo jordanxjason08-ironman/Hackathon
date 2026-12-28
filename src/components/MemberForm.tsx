@@ -16,6 +16,7 @@ export type Account = {
 
 export function MemberForm({
   link,
+  registerFirst = false,
   login,
   githubIcon,
   github,
@@ -25,6 +26,7 @@ export function MemberForm({
   setBusy,
 }: {
   link: boolean;
+  registerFirst?: boolean;
   login?: string | null;
   githubIcon: ReactNode;
   github: () => void;
@@ -34,7 +36,7 @@ export function MemberForm({
   setBusy: (value: boolean) => void;
 }) {
   const { t, en } = useCopy();
-  const [mode, setMode] = useState<FormMode>(link ? "link" : "password");
+  const [mode, setMode] = useState<FormMode>(link ? "link" : registerFirst ? "register" : "password");
   const [error, fail] = useState("");
   const [visible, show] = useState(false);
   const form = useRef<HTMLFormElement>(null);
@@ -156,7 +158,9 @@ export function MemberForm({
       onInput={() => fail("")}
     >
       <header>
-        <h2 id="gh-heading">{title}</h2>
+        <h2 id="gh-heading" tabIndex={-1}>
+          {title}
+        </h2>
         <button
           className="icon-button"
           disabled={busy}

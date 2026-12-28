@@ -327,3 +327,8 @@
     padding: 16px 18px 8px;
   }
 }
+
+/* Programmatic focus announces the invitation without opening the keyboard. */
+.member-form h2[tabindex="-1"] {
+  outline: none;
+}
