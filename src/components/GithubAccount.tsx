@@ -6,6 +6,66 @@ import { Icon } from "./Icon";
 const endpoint = "/api/account/github/";
 const repository = "jordanxjason08-ironman/Hackathon";
 type Account = { login: string | null; starred: boolean; enabled: boolean };
+function StarInvitation({ busy, accept, decline }: { busy: boolean; accept: () => void; decline: () => void }) {
+  const { en, t } = useCopy();
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetch(endpoint + "stars", { signal: ctrl.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Number.isSafeInteger(data?.stars) && data.stars >= 0) setCount(data.stars);
+      })
+      .catch(() => {
+        /* The repository link works without the optional count. */
+      });
+    return () => ctrl.abort();
+  }, []);
+  return (
+    <div className="gh-invite">
+      <h2 id="gh-heading" tabIndex={-1}>
+        {t("愿意给黑客松日历点个 Star 吗？", "Would you star Hackathon Calendar?")}
+      </h2>
+      <p id="gh-note">{t("你的支持能帮更多人发现比赛。", "Your support helps others find hackathons.")}</p>
+      <a href={"https://github.com/" + repository} target="_blank" rel="noopener noreferrer" title={repository}>
+        <svg
+          aria-hidden="true"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        >
+          <path d="m12 2 3.1 6.35 7 1.02-5.06 4.93 1.2 6.96L12 18l-6.24 3.26 1.2-6.96L1.9 9.37l7-1.02Z" />
+        </svg>
+        <span>
+          {count === null ? (
+            t("在 GitHub 上查看项目", "View project on GitHub")
+          ) : en ? (
+            <>
+              <strong>{count.toLocaleString("en")}</strong>
+              {count === 1 ? " star on GitHub" : " stars on GitHub"}
+            </>
+          ) : (
+            <>
+              GitHub 上已有 <strong>{count.toLocaleString("zh-CN")}</strong> 个 Star
+            </>
+          )}
+        </span>
+        <span className="sr-only">{repository}</span>
+      </a>
+      <button type="button" disabled={busy} className="button button-primary" onClick={accept}>
+        {busy ? t("连接中…", "Connecting…") : t("愿意，去 GitHub 授权加星", "Yes, star on GitHub")}
+      </button>
+      <button type="button" className="gh-skip" onClick={decline}>
+        {t("暂时不用", "Not now")}
+      </button>
+    </div>
+  );
+}
+
 export function GithubAccount() {
   const { en, t } = useCopy();
   const [account, setAccount] = useState<Account | null>(null);
@@ -27,8 +87,11 @@ export function GithubAccount() {
     say("");
   }
   useEffect(() => {
-    if (view) dialog.current?.showModal();
-    else dialog.current?.close();
+    if (view) {
+      dialog.current?.showModal();
+      if (view === "prompt")
+        dialog.current?.querySelector<HTMLElement>("#gh-heading")?.focus({ preventScroll: true });
+    } else dialog.current?.close();
   }, [view]);
   useEffect(() => {
     let active = true;
@@ -158,6 +221,8 @@ export function GithubAccount() {
       )}
       <dialog
         className="gh-modal"
+        data-invite={star || undefined}
+        aria-describedby={star ? "gh-note" : undefined}
         ref={dialog}
         aria-labelledby="gh-heading"
         onCancel={(e) => {
@@ -168,97 +233,60 @@ export function GithubAccount() {
           if (e.target === e.currentTarget) close();
         }}
       >
-        <div className="gh-body">
-          <header>
-            <span className="gh-who">{login ? "@" + login : "GitHub"}</span>
-            <button type="button" className="icon-button" aria-label={t("关闭", "Close")} onClick={close}>
-              <Icon name="close" />
-            </button>
-          </header>
-          {star && (
-            <svg
-              className="gh-star"
-              aria-hidden="true"
-              width="38"
-              height="38"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              fill="none"
-              strokeWidth="1.7"
-              strokeLinejoin="round"
-            >
-              <path d="m12 2 3.1 6.35 7 1.02-5.06 4.93 1.2 6.96L12 18l-6.24 3.26 1.2-6.96L1.9 9.37l7-1.02Z" />
-            </svg>
-          )}
-          <h2 id="gh-heading">
-            {star
-              ? t("愿意给黑客松日历点个 Star 吗？", "Star Hackathon Calendar?")
-              : view === "notice"
-                ? t("GitHub 消息", "GitHub update")
-                : t("GitHub 账号", "GitHub account")}
-          </h2>
-          <p role="status">
-            {message ||
-              (star
-                ? t(
-                    "如果日历帮你找到了想参加的比赛，可以在 GitHub 上支持这个开源项目。跳过也能使用全部报名功能。",
-                    "If the calendar helped you find a hackathon, you can support it on GitHub. Skipping won’t affect registration.",
-                  )
-                : t(
-                    "报名资料与跟进记录仍保存在本浏览器，不会同步到 GitHub。",
-                    "Your profile and registrations stay in this browser. They don’t sync to GitHub.",
-                  ))}
-          </p>
-          <a href={"https://github.com/" + repository} target="_blank" rel="noopener noreferrer">
-            {repository}
-            <Icon name="external" />
-          </a>
-          {star && (
-            <p className="gh-explain">
-              {t(
-                "继续后会单独请求 GitHub 加星授权，仅为上方仓库加星。",
-                "Continue to authorize starring on GitHub. We only star the repository above.",
-              )}
+        {star ? (
+          <StarInvitation busy={busy} accept={() => act("star")} decline={close} />
+        ) : (
+          <div className="gh-body">
+            <header>
+              <span className="gh-who">{login ? "@" + login : "GitHub"}</span>
+              <button type="button" className="icon-button" aria-label={t("关闭", "Close")} onClick={close}>
+                <Icon name="close" />
+              </button>
+            </header>
+            <h2 id="gh-heading">
+              {view === "notice" ? t("GitHub 消息", "GitHub update") : t("GitHub 账号", "GitHub account")}
+            </h2>
+            <p role="status">
+              {message ||
+                t(
+                  "报名资料与跟进记录仍保存在本浏览器，不会同步到 GitHub。",
+                  "Your profile and registrations stay in this browser. They don’t sync to GitHub.",
+                )}
             </p>
-          )}
-          <footer>
-            {view === "account" && login && (
-              <button
-                type="button"
-                className="button button-secondary"
-                disabled={busy}
-                onClick={() => act("logout")}
-              >
-                {t("退出登录", "Sign out")}
-              </button>
-            )}
-            {star && (
-              <button type="button" className="button button-secondary" onClick={close}>
-                {t("暂不", "Not now")}
-              </button>
-            )}
-            {view === "notice" ? (
-              <button className="button button-secondary" onClick={close}>
-                {t("知道了", "Done")}
-              </button>
-            ) : account?.starred ? (
-              <span>{t("已加星", "Starred")}</span>
-            ) : (
-              <button
-                type="button"
-                disabled={busy}
-                className="button button-primary"
-                onClick={() => (star ? act("star") : setView("prompt"))}
-              >
-                {busy
-                  ? t("连接中…", "Connecting…")
-                  : star
-                    ? t("愿意，去加星", "Yes, star on GitHub")
-                    : t("支持项目", "Support project")}
-              </button>
-            )}
-          </footer>
-        </div>
+            <a href={"https://github.com/" + repository} target="_blank" rel="noopener noreferrer">
+              {repository}
+              <Icon name="external" />
+            </a>
+            <footer>
+              {view === "account" && login && (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={busy}
+                  onClick={() => act("logout")}
+                >
+                  {t("退出登录", "Sign out")}
+                </button>
+              )}
+              {view === "notice" ? (
+                <button className="button button-secondary" onClick={close}>
+                  {t("知道了", "Done")}
+                </button>
+              ) : account?.starred ? (
+                <span>{t("已加星", "Starred")}</span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="button button-primary"
+                  onClick={() => setView("prompt")}
+                >
+                  {t("支持项目", "Support project")}
+                </button>
+              )}
+            </footer>
+          </div>
+        )}
       </dialog>
     </>
   );
