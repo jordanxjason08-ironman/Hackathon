@@ -151,28 +151,9 @@
   line-height: 1.55;
   text-wrap: balance;
 }
-.gh-invite a {
-  width: fit-content;
-  max-width: 100%;
-  justify-content: center;
-  gap: 6px;
-  color: var(--muted);
-  background: none;
-  margin: 3px auto 8px;
-  min-height: 36px;
-  padding: 0 4px;
-  font-size: 13px;
-  text-underline-offset: 3px;
-}
-.gh-invite a svg {
-  color: var(--warning);
-}
-.gh-invite strong {
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
 .gh-invite .button {
   width: 100%;
+  margin-top: 20px;
   border-radius: 9px;
   font-size: 14px;
   font-weight: 600;

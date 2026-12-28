@@ -7,55 +7,13 @@ const endpoint = "/api/account/github/";
 const repository = "jordanxjason08-ironman/Hackathon";
 type Account = { login: string | null; starred: boolean; enabled: boolean };
 function StarInvitation({ busy, accept, decline }: { busy: boolean; accept: () => void; decline: () => void }) {
-  const { en, t } = useCopy();
-  const [count, setCount] = useState<number | null>(null);
-  useEffect(() => {
-    const ctrl = new AbortController();
-    fetch(endpoint + "stars", { signal: ctrl.signal })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (Number.isSafeInteger(data?.stars) && data.stars >= 0) setCount(data.stars);
-      })
-      .catch(() => {
-        /* The repository link works without the optional count. */
-      });
-    return () => ctrl.abort();
-  }, []);
+  const { t } = useCopy();
   return (
     <div className="gh-invite">
       <h2 id="gh-heading" tabIndex={-1}>
         {t("愿意给黑客松日历点个 Star 吗？", "Would you star Hackathon Calendar?")}
       </h2>
       <p id="gh-note">{t("你的支持能帮更多人发现比赛。", "Your support helps others find hackathons.")}</p>
-      <a href={"https://github.com/" + repository} target="_blank" rel="noopener noreferrer" title={repository}>
-        <svg
-          aria-hidden="true"
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-        >
-          <path d="m12 2 3.1 6.35 7 1.02-5.06 4.93 1.2 6.96L12 18l-6.24 3.26 1.2-6.96L1.9 9.37l7-1.02Z" />
-        </svg>
-        <span>
-          {count === null ? (
-            t("在 GitHub 上查看项目", "View project on GitHub")
-          ) : en ? (
-            <>
-              <strong>{count.toLocaleString("en")}</strong>
-              {count === 1 ? " star on GitHub" : " stars on GitHub"}
-            </>
-          ) : (
-            <>
-              GitHub 上已有 <strong>{count.toLocaleString("zh-CN")}</strong> 个 Star
-            </>
-          )}
-        </span>
-        <span className="sr-only">{repository}</span>
-      </a>
       <button type="button" disabled={busy} className="button button-primary" onClick={accept}>
         {busy ? t("连接中…", "Connecting…") : t("愿意，去 GitHub 授权加星", "Yes, star on GitHub")}
       </button>
