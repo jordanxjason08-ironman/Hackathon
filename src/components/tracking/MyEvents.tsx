@@ -1,5 +1,6 @@
 "use client";
 
+import { RegistrationSummary } from "../registration/Registration";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -231,6 +232,7 @@ export function MyEvents({ catalog }: { catalog: CatalogEntry[] }) {
           )}
         </p>
       </div>
+      <RegistrationSummary />
       <noscript>
         {t("请启用 JavaScript 查看本机记录。", "Enable JavaScript to view saved registrations.")}
       </noscript>

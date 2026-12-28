@@ -2,6 +2,8 @@
 
 [Find a hackathon](https://hackathon.51winwin.com/en) · [China](https://hackathon.51winwin.com/en/events/china) · [Online worldwide](https://hackathon.51winwin.com/en/events/online) · [中文说明](README.md)
 
+[Registration tracking, autofill and optional GitHub login](docs/registration.md#english) · Your profile stays in this browser. Starring is optional.
+
 Hackathon Calendar is a free bilingual directory of hackathons and innovation challenges. Browse without an account, compare dates, and follow the source link for rules and registration.
 
 [![English discovery view with topic filters and event posters](public/share-en.jpg)](https://hackathon.51winwin.com/en)

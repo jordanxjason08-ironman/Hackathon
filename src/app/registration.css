@@ -1,0 +1,259 @@
+.reg-open {
+  white-space: nowrap;
+}
+.reg-summary,
+.reg-controls,
+.reg-line,
+.reg-head,
+.reg-footer > div:last-child {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.reg-summary {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  margin: 18px 0 28px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.reg-summary a,
+.reg-tag {
+  color: var(--registration);
+}
+.reg-summary a:hover {
+  text-decoration: underline;
+}
+.reg-tag {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.reg-sheet {
+  margin: auto;
+  padding: 0;
+  background: var(--surface);
+  color: var(--text);
+  width: min(560px, calc(100vw - 24px));
+  max-width: none;
+  max-height: min(810px, 92dvh);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  font-size: 14px;
+  text-align: left;
+}
+.reg-sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+.reg-sheet::backdrop {
+  background: #06060bc9;
+}
+.reg-head,
+.reg-footer {
+  padding: 16px 22px;
+  flex: none;
+}
+.reg-head {
+  border-bottom: 1px solid var(--border);
+}
+.reg-head h2 {
+  font-size: 20px;
+  margin: 0 0 4px;
+}
+.reg-head > div {
+  min-width: 0;
+}
+.reg-head .icon-button {
+  flex: none;
+}
+.reg-head p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reg-sheet p,
+.reg-controls span {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 0;
+}
+.reg-scroll {
+  padding: 12px 22px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.reg-line {
+  border-top: 1px solid var(--border);
+  margin-top: 6px;
+  padding-top: 6px;
+  line-height: 1.5;
+}
+.reg-line label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+.reg-line label:has(input) {
+  cursor: pointer;
+}
+.reg-line small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.reg-line input {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--primary);
+}
+.reg-controls button,
+.reg-line button,
+.reg-clear {
+  background: transparent;
+  border: 0;
+  color: var(--registration);
+  min-height: 44px;
+  min-width: 44px;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 0;
+}
+.reg-controls button:hover,
+.reg-line button:hover,
+.reg-clear:hover {
+  text-decoration: underline;
+}
+.reg-clear {
+  color: var(--danger);
+}
+.reg-footer {
+  border-top: 1px solid var(--border);
+}
+.reg-footer > div:last-child {
+  justify-content: flex-end;
+}
+.reg-footer p,
+.reg-footer [role="status"]:not(:empty) {
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.reg-footer [role="status"] {
+  color: var(--warning);
+}
+.reg-footer .button {
+  margin: 0;
+  min-height: 44px;
+  font-size: 14px;
+}
+.reg-edit {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 16px;
+  font-size: 13px;
+}
+.reg-edit label:has([name="介绍自己"]),
+.reg-edit label:has([name^="链接"]) {
+  grid-column: 1/-1;
+}
+.reg-edit textarea {
+  display: block;
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font: inherit;
+  color: inherit;
+  padding: 10px 12px;
+  resize: vertical;
+  min-height: 44px;
+  margin-top: 6px;
+  line-height: 1.5;
+}
+@media (max-width: 580px) {
+  .reg-head,
+  .reg-scroll,
+  .reg-footer {
+    padding: 12px 14px;
+  }
+  .reg-edit {
+    grid-template-columns: 1fr;
+  }
+  .reg-edit textarea {
+    font-size: 16px;
+  }
+  .reg-footer .button {
+    padding: 9px 12px;
+    font-size: 13px;
+    white-space: normal;
+  }
+  .reg-controls {
+    gap: 6px;
+    font-size: 13px;
+  }
+  .reg-footer > div:last-child {
+    gap: 8px;
+  }
+  .reg-sheet {
+    max-height: 95dvh;
+  }
+}
+.local-fill {
+  margin: 4px 0 14px;
+  padding: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.local-fill h3 {
+  font-size: 16px;
+  line-height: 1.5;
+  margin: 0 0 6px;
+}
+.local-result {
+  margin-top: 12px;
+}
+.local-result strong {
+  color: var(--registration);
+}
+.local-result label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 5px 0;
+  line-height: 1.5;
+}
+.local-result input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+}
+.local-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.local-actions .button {
+  padding: 10px 14px;
+  min-height: 44px;
+  font-size: 14px;
+  margin: 0;
+}
+.local-fill [role="status"] {
+  margin-top: 10px;
+  color: var(--warning);
+}

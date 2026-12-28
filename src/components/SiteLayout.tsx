@@ -1,3 +1,4 @@
+import { RegistrationProvider } from "./registration/Support";
 import { VisitTracker } from "./VisitTracker";
 import { SiteHeader } from "./SiteHeader";
 import { LocaleProvider } from "./Locale";
@@ -13,7 +14,7 @@ export function SiteLayout({ en, children }: { en: boolean; children: React.Reac
         <LocaleProvider en={en}>
           <VisitTracker />
           <SiteHeader />
-          {children}
+          <RegistrationProvider>{children}</RegistrationProvider>
         </LocaleProvider>
       </body>
     </html>

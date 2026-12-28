@@ -1,4 +1,6 @@
 "use client";
+import { useMatch } from "../registration/Support";
+import { Registration } from "../registration/Registration";
 import { useCopy } from "@/components/Locale";
 import { englishSummary } from "@/lib/english";
 
@@ -67,6 +69,7 @@ export function DiscoveryDetails({
           ? t("查看参赛规则", "Check the rules")
           : t("查看赛事原文", "Official event page");
   const actionUrl = ended || meta.status === "closed" ? source || registration : registration;
+  const match = useMatch(event.id, actionUrl);
   const note = ended
     ? t(
         "赛事已结束，以下保留来源记录的日期；最新安排请查看主办方公告。",
@@ -137,7 +140,7 @@ export function DiscoveryDetails({
         {original && original !== title ? <p className="original-title">{original}</p> : null}
         <div className="detail-action-row">
           {actionUrl ? (
-            <a className="button button-primary" href={actionUrl} target="_blank" rel="noopener noreferrer">
+            <a className={match ? "button button-secondary" : "button button-primary"} href={actionUrl} target="_blank" rel="noopener noreferrer">
               {action}
               <Icon name="external" />
             </a>
@@ -148,6 +151,9 @@ export function DiscoveryDetails({
                 "No official link available. Check the organizer’s announcements.",
               )}
             </p>
+          )}
+          {actionUrl && !ended && meta.status !== "closed" && (
+            <Registration key={"reg-" + event.id} target={{ id: event.id, title, url: actionUrl }} match={match} />
           )}
           <ApplicationMark key={event.id} event={event} />
           {source && source !== actionUrl ? (

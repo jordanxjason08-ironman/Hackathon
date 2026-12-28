@@ -1,0 +1,137 @@
+.gh-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 8px 12px;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 38px;
+}
+.gh-trigger span,
+.gh-who {
+  white-space: nowrap;
+  max-width: 136px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gh-trigger:hover {
+  background: var(--surface-alt);
+  border-color: var(--muted);
+}
+.gh-modal {
+  padding: 0;
+  margin: auto;
+  max-width: none;
+  width: min(450px, calc(100vw - 28px));
+  max-height: 92dvh;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  white-space: normal;
+  text-align: left;
+}
+.gh-modal::backdrop {
+  background: #06060bd9;
+}
+.gh-body {
+  padding: 18px 26px 24px;
+}
+.gh-modal header,
+.gh-modal footer,
+.gh-modal a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gh-modal header {
+  color: var(--muted);
+  font-size: 13px;
+}
+.gh-star {
+  margin: 10px 0;
+  color: var(--warning);
+}
+.gh-modal h2 {
+  font-size: 22px;
+  margin: 8px 0 12px;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+.gh-modal p {
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--muted);
+  margin: 0;
+}
+.gh-modal .gh-explain {
+  font-size: 12px;
+}
+.gh-modal a {
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  margin: 16px 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+}
+.gh-modal a:hover {
+  text-decoration: underline;
+}
+.gh-modal a svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.gh-modal footer {
+  justify-content: flex-end;
+  margin-top: 22px;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.gh-modal .button {
+  margin: 0;
+  min-height: 44px;
+  padding: 10px 16px;
+  font-size: 14px;
+}
+@media (max-width: 1050px) {
+  .header-right:has(.gh-trigger) {
+    gap: 12px;
+  }
+  .gh-trigger span {
+    max-width: 88px;
+  }
+}
+@media (max-width: 960px) and (min-width: 841px), (max-width: 490px) {
+  .gh-trigger span {
+    display: none;
+  }
+  .gh-trigger {
+    padding: 9px;
+  }
+  .gh-body {
+    padding-inline: 18px;
+  }
+}
+@media (max-width: 380px) {
+  .gh-modal footer {
+    gap: 7px;
+  }
+  .gh-modal .button {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+  .header-right:has(.gh-trigger) {
+    gap: 7px;
+  }
+}

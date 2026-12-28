@@ -1,5 +1,6 @@
 "use client";
 
+import { GithubAccount } from "./GithubAccount";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { getHomeView, getViewHref } from "@/lib/discovery";
@@ -40,7 +41,7 @@ export function SiteHeader() {
         </Link>
       </nav>
       <div className="header-right">
-        <span className="free-note">{t("免费开放 · 无需登录", "Free · No account needed")}</span>
+        <GithubAccount />
         <Link
           className="language-link"
           lang={en ? "zh-CN" : "en"}

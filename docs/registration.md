@@ -1,0 +1,40 @@
+# 报名跟进、智能填表与 GitHub 登录
+
+在主办方网站完成报名，回到赛事页点击「我已报名」。在「我的中心」记录预计查收时间和结果，也能下载日历提醒。报名资料、作品主页和跟进记录都只在当前浏览器保存。清除网站数据会删除这些内容。GitHub 登录为可选功能，不会把报名资料同步到账号。
+
+## 选择填表方式
+
+- 已验证的飞书报名表可直接勾选字段预填。内容会进入目标网址，可能出现在浏览记录里。初次体验使用虚构示例，请勿提交。
+- 其他赛事可以逐项复制。电脑用户还可以选择安装本机工具，按下方步骤尝试识别。是否能填取决于表单，登录、验证码、选项和提交都由你操作。
+- 工具仅检查自己新开的 Chrome 窗口，读取当前窗口最后一个标签页的表单结构。它跳过密码页、隐藏控件、重复项和已有值。请核对域名与所选内容，网站可能自动保存你填入的内容。
+
+## 连接正式站
+
+电脑需安装 Chrome、Git 和 Node.js 22 或更高版本。以下命令在自己的电脑上运行，无需 Chrome 扩展。
+
+```sh
+git clone https://github.com/jordanxjason08-ironman/Hackathon.git
+cd Hackathon
+npm ci
+npm install --no-save --package-lock=false playwright-core
+node --import tsx scripts/registration/local.cjs --site
+```
+
+1. 在[日历](https://hackathon.51winwin.com/)打开赛事详情，点「报名助手」里的「连接本机工具」。若浏览器询问本地网络权限，请按需允许。连接仅在当前页面启用。
+2. 点「打开填表窗口」，在新的 Chrome 窗口里进入报名表，必要时自行登录。保持报名表为最后打开的标签页。
+3. 回日历点「识别表单」。核对网站域名，逐项勾选并确认填入。两分钟后要重新识别。回到目标表单检查结果，确认无误后自行提交。
+4. 使用完毕后先保存草稿并关闭独立窗口，在终端按 Ctrl+C 停止。独立窗口不会继承日常浏览器的登录状态。无法连接时仍能复制资料。
+
+工具仅监听本机回环地址。正式站模式使用端口 4409，只接受正式站浏览器来源并向日历核对活动链接。选中内容由本机进程临时处理，只填到确认的网页，不传到日历服务器。开发时不带 --site 则匹配本机 4407 站点和 4408 工具，需单独准备赛事数据。
+
+## GitHub
+
+点击页面右上角 GitHub 登录，授权后回到「我的中心」。加星完全自愿，点「暂不」可以继续使用所有功能。只有明确选择加星后才会单独请求授权，操作对象固定为[本项目](https://github.com/jordanxjason08-ironman/Hackathon)。可从账号菜单再次选择，或直接访问仓库管理 Star。
+
+自行部署可省略 GitHub 功能。启用时分别注册登录应用和 Star 应用，回调均为站点根路径加 `/api/account/github/callback`。登录应用无需附加权限，第二个应用需要用户的 Starring 读写权限。将两组凭据保存在项目之外的受限 JSON 文件中，顶层 login 和 star 对象各有 id 和 secret 两个字段。配置 HACKATHON_GITHUB_CONFIG 指向其绝对路径，并配置 HACKATHON_SITE_URL。关闭授权回调的访问日志。会话保留在单进程内存，重启后需重新登录。
+
+## English
+
+After applying on the organizer’s site, mark the event as registered and follow its results in My events. Profile details and registrations stay in this browser. GitHub login is optional. Starring is a separate opt-in and never affects registration.
+
+For assisted entry, install Chrome, Git and Node.js 22+, then run the commands above on your computer. Open Registration helper → Connect helper → Open in Chrome. Navigate to the participant form in that separate window, sign in yourself if necessary and keep the form in the newest tab. Return to the calendar, choose Scan form, review the destination and explicitly select values. The local tool fills matching empty inputs without submitting. Review everything on the external site, which may autosave. Never submit sample data. Save your draft before closing the separate browser and stopping the tool with Ctrl+C. If the form cannot be matched, use individual copy buttons.

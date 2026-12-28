@@ -1,5 +1,7 @@
 "use client";
 
+import { useSupport } from "../registration/Support";
+import { destination } from "@/lib/registration";
 import { useCopy } from "@/components/Locale";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef } from "react";
@@ -33,6 +35,7 @@ function writeMany(params: URLSearchParams, key: string, values: readonly string
 }
 
 export function DiscoveryBoard({ today, feed }: { today: string; feed: ReturnType<typeof useEventRefresh> }) {
+  const support = useSupport();
   const { en, t, titleOf, dayOf, path } = useCopy();
   const search = useSearchParams(),
     queryString = search.toString();
@@ -293,6 +296,12 @@ export function DiscoveryBoard({ today, feed }: { today: string; feed: ReturnTyp
                 <EventCover event={event} priority={index < 4} />
                 <div className="card-content">
                   <h3>{titleOf(event)}</h3>
+                  {support?.matches.some(m => m.id === event.id && m.url === destination(event, today)) && (
+                    <span className="reg-tag">{t("智能报名", "Smart registration")}</span>
+                  )}
+                  {support?.local?.some(m=>m.id===event.id)&&destination(event,today)&&(
+                    <span className="reg-tag">{t("本机智能填表","Local autofill")}</span>
+                  )}
                   <div className="card-meta">
                     <span>{t(formatText(event.format))}</span>
                     <i className="meta-dot" />
