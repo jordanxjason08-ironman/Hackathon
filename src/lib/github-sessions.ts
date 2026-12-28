@@ -5,6 +5,8 @@ import { withRefreshLock } from "./refresh-lock";
 
 export type Grant = { access: string; accessUntil: number; refresh?: string; until: number };
 export type Session = {
+  member?: string;
+  nickname?: string;
   sync?: Grant;
   id: number;
   login: string;

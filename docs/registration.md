@@ -1,6 +1,6 @@
-# 报名跟进、智能填表与 GitHub 登录
+# 报名跟进、智能填表与账号登录
 
-在主办方网站完成报名，回到赛事页点击「我已报名」。在「我的中心」记录预计查收时间和结果，也能下载日历提醒。报名资料、作品主页和跟进记录都只在当前浏览器保存。清除网站数据会删除这些内容。GitHub 登录为可选功能，不会把报名资料同步到账号。
+在主办方网站完成报名，回到赛事页点击「我已报名」。在「我的中心」记录预计查收时间和结果，也能下载日历提醒。报名资料、作品主页和跟进记录都只在当前浏览器保存。清除网站数据会删除这些内容。登录为可选功能，不会把报名资料同步到账号。
 
 ## 选择填表方式
 
@@ -27,6 +27,14 @@ node --import tsx scripts/registration/local.cjs --site
 
 工具仅监听本机回环地址。正式站模式使用端口 4409，只接受正式站浏览器来源并向日历核对活动链接。选中内容由本机进程临时处理，只填到确认的网页，不传到日历服务器。开发时不带 --site 则匹配本机 4407 站点和 4408 工具，需单独准备赛事数据。
 
+## 注册与登录
+
+点击右上角「登录」。新用户选择「注册」，填写昵称、手机号或邮箱、密码。昵称可重名，允许 3–24 个文字、数字、下划线或短横线。密码为 8–128 个字符。下次使用手机号或邮箱和密码登录。支持 11 位大陆手机号，其他地区请加国际区号。手机号和邮箱仅作为登录名，不发验证码，也暂不提供密码找回。请核对并妥善保存。
+
+也可选择 GitHub。首次授权自动建立本站账号。已有普通账号请先登录，再从「我的账号」选择「关联 GitHub」，确认本站密码并前往 GitHub 授权。已有独立账号不会自动合并。关联不会开启 Star 同步。登录和退出不会改动浏览器中保存的报名资料与记录，同一浏览器的使用者能看到这些本地资料。
+
+自行部署时，在下节两套应用配置的基础上设置 HACKATHON_MEMBER_DIR，指向网站和源码目录之外的私有持久目录（0700），并在应用配置文件的路径后加 .member-key，单独放置 32 字节随机密钥（0600），不可覆盖。需要带 sqlite3 的 Python 3。保留 SQLite 数据库并将索引密钥分开备份。手机号与邮箱按规范化后的带密钥摘要查找，密码使用加盐 scrypt。请将反向代理的 X-Real-IP 覆盖为可信客户端地址，禁用账号路径访问日志。
+
 ## GitHub
 
 点击右上角「GitHub 登录」，可选「登录并开启 Star 同步」或「仅登录，不开启同步」。仅登录使用身份应用，开启同步使用具备 Starring 读写权限的应用。任一授权都不会直接加星。开启后，在邀请框点「愿意，在 GitHub 上点 Star」才会同步到[本项目](https://github.com/jordanxjason08-ironman/Hackathon)。未开启同步时可到 GitHub 手动加星。点击「暂时不用」不影响任何报名功能。可在账号内再选「支持项目」、开启或关闭同步。
@@ -36,6 +44,8 @@ node --import tsx scripts/registration/local.cjs --site
 自行部署可省略 GitHub 功能。启用时分别注册登录应用和 Star 应用，回调均为站点根路径加 `/api/account/github/callback`。登录应用无需附加权限，第二个应用需要用户的 Starring 读写权限。将两组凭据保存在项目之外的受限 JSON 文件中，顶层 login 和 star 对象各有 id 和 secret 两个字段。配置 HACKATHON_GITHUB_CONFIG 指向其绝对路径，并配置 HACKATHON_SITE_URL。关闭授权回调的访问日志。正式站跨重启使用加密会话。设置 HACKATHON_GITHUB_SESSION_DIR 指向站外的私有持久目录（权限 0700），在配置文件路径后加 .session-key 放置独立的 32 字节随机密钥文件（权限 0600），使用同一把密钥和 Python 3 文件锁。维护时不要覆盖密钥或将其与会话备份混存。未设置目录时仅使用内存，重启失效。授权回调需指向发起时的实例。
 
 ## English
+
+Create an account with a display name, phone or email, and password. Your phone or email is a sign-in ID only. Verification and password recovery are unavailable. First GitHub sign-in creates an account. To link GitHub to a password account, sign in with your password first and select Link GitHub in My account. Registration details remain on this browser, shared by anyone using its profile.
 
 After applying on the organizer’s site, mark the event as registered and follow its results in My events. Profile details and registrations stay in this browser. GitHub login is optional. Choose sign-in alone or enable Star sync at sign-in or later in your account. Only explicitly choosing “Yes” stars this repository. Sync lasts up to 90 days. Access refreshes on demand only when you choose to star. At the end of the term, sign in again to reauthorize. Signing out or turning off sync does not undo a Star. Registration works without either option.
 

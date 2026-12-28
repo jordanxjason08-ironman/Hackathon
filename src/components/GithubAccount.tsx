@@ -2,10 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useCopy } from "./Locale";
 import { Icon } from "./Icon";
+import { MemberForm, type Account } from "./MemberForm";
 
 const endpoint = "/api/account/github/";
 const repository = "jordanxjason08-ironman/Hackathon";
-type Account = { login: string | null; starred: boolean; enabled: boolean; syncUntil: number | null };
 function GithubIcon() {
   return (
     <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
@@ -38,8 +38,8 @@ function Invitation({
       <p id="gh-note">
         {signingIn
           ? t(
-              "同步授权最长 90 天，期间按需自动续期，可随时关闭。只有点击「愿意」才会加星。",
-              "Access refreshes as needed for up to 90 days. Turn sync off anytime. Only “Yes” adds a Star.",
+              "首次登录会自动注册。同步最长 90 天，按需续期，可随时关闭。点击「愿意」才会加星。",
+              "First sign-in creates an account. Sync refreshes as needed for up to 90 days. Only “Yes” adds a Star.",
             )
           : t("你的支持能帮更多人发现比赛。", "Your support helps others find hackathons.")}
       </p>
@@ -83,11 +83,16 @@ function Invitation({
 export function GithubAccount() {
   const { en, t } = useCopy();
   const [account, setAccount] = useState<Account | null>(null);
-  const [view, setView] = useState<"login" | "account" | "prompt" | "notice" | null>(null);
+  const [view, setView] = useState<"member" | "link" | "login" | "account" | "prompt" | "notice" | null>(
+    null,
+  );
   const [message, say] = useState("");
   const [busy, setBusy] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const login = account?.login;
+  const name = account?.nickname || (login ? "@" + login : "");
+  const local = account?.linked === false && !!login;
+  const member = view === "member" || view === "link";
   const sync = !!account?.syncUntil && account.syncUntil > Date.now();
   useEffect(() => {
     const until = account?.syncUntil;
@@ -100,7 +105,9 @@ export function GithubAccount() {
       if (remaining > 0) timer = setTimeout(schedule, Math.min(remaining, 2147483647));
       else
         setAccount((a) =>
-          a && a.syncUntil === until ? { ...a, login: null, syncUntil: null, starred: false } : a,
+          a && a.syncUntil === until
+            ? { ...a, login: null, nickname: null, linked: false, syncUntil: null, starred: false }
+            : a,
         );
     }
     schedule();
@@ -136,6 +143,14 @@ export function GithubAccount() {
     const result = hash.startsWith("#github-") ? hash.slice(8) : "";
     if (result) history.replaceState(history.state, "", location.pathname + location.search);
     const messages: Record<string, string> = {
+      linked: t(
+        "已关联 GitHub，下次可以用 GitHub 登录。Star 同步仍为关闭状态。",
+        "GitHub linked. You can now sign in with GitHub. Star sync is still off.",
+      ),
+      conflict: t(
+        "无法关联这个 GitHub 账号。请切换账号，或退出后直接使用 GitHub 登录。",
+        "Could not link this GitHub account. Try another one, or sign out and sign in with GitHub.",
+      ),
       welcome: t(
         "已登录。报名记录与个人资料仍只保存在当前浏览器。",
         "Signed in. Registrations and profile stay in this browser.",
@@ -258,7 +273,13 @@ export function GithubAccount() {
         return;
       }
       if (action === "logout") {
-        setAccount({ enabled: true, login: null, starred: false, syncUntil: null });
+        setAccount({
+          enabled: true,
+          passwordEnabled: account?.passwordEnabled,
+          login: null,
+          starred: false,
+          syncUntil: null,
+        });
         setView(null);
         return;
       }
@@ -307,23 +328,32 @@ export function GithubAccount() {
         <button
           type="button"
           className="gh-trigger"
-          title={login ? "@" + login : t("使用 GitHub 登录", "Sign in with GitHub")}
-          aria-label={
-            login
-              ? t("GitHub 账号", "GitHub account") + " @" + login
-              : t("使用 GitHub 登录", "Sign in with GitHub")
-          }
-          onClick={() => setView(login ? "account" : "login")}
+          title={login ? name : t("登录", "Sign in")}
+          aria-label={login ? t("我的账号", "My account") + " " + name : t("登录", "Sign in")}
+          onClick={() => setView(login ? "account" : account.passwordEnabled ? "member" : "login")}
           disabled={busy}
         >
-          <GithubIcon />
-          <span>{login ? "@" + login : busy ? t("连接中", "Connecting") : t("GitHub 登录", "Sign in")}</span>
+          <svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          >
+            <circle cx="12" cy="7.5" r="4" />
+            <path d="M4 21v-1a8 7 0 0 1 16 0v1" />
+          </svg>
+          <span>{login ? name : busy ? t("连接中", "Connecting") : t("登录", "Sign in")}</span>
         </button>
       ) : (
         <span className="free-note">{t("免费开放 · 无需登录", "Free · No account needed")}</span>
       )}
       <dialog
         className="gh-modal"
+        data-member={member || undefined}
         data-invite={star || undefined}
         aria-describedby={star ? "gh-note" : undefined}
         ref={dialog}
@@ -336,18 +366,32 @@ export function GithubAccount() {
           if (e.target === e.currentTarget) close();
         }}
       >
-        {star ? (
+        {member ? (
+          <MemberForm
+            link={view === "link"}
+            login={login}
+            githubIcon={<GithubIcon />}
+            github={() => setView("login")}
+            close={close}
+            busy={busy}
+            setBusy={setBusy}
+            complete={(value) => {
+              setAccount(value);
+              setView(null);
+            }}
+          />
+        ) : star ? (
           <Invitation signingIn={view === "login"} sync={sync} busy={busy} act={act} close={close} />
         ) : (
           <div className="gh-body">
             <header>
-              <span className="gh-who">{login ? "@" + login : "GitHub"}</span>
+              <span className="gh-who">{login ? name : "GitHub"}</span>
               <button type="button" className="icon-button" aria-label={t("关闭", "Close")} onClick={close}>
                 <Icon name="close" />
               </button>
             </header>
             <h2 id="gh-heading">
-              {view === "notice" ? t("GitHub 消息", "GitHub update") : t("GitHub 账号", "GitHub account")}
+              {view === "notice" ? t("GitHub 消息", "GitHub update") : t("我的账号", "My account")}
             </h2>
             <p role="status">
               {message ||
@@ -356,8 +400,26 @@ export function GithubAccount() {
                   "Your profile and registrations stay in this browser. They don’t sync to GitHub.",
                 )}
             </p>
-            {view === "account" && login && (
+            {view === "account" && local && (
               <div className="gh-sync">
+                <button
+                  className="button button-secondary"
+                  disabled={busy}
+                  type="button"
+                  onClick={() => setView("link")}
+                >
+                  <GithubIcon />
+                  {t("关联 GitHub", "Link GitHub")}
+                </button>
+              </div>
+            )}
+            {view === "account" && login && !local && (
+              <div className="gh-sync">
+                {account?.nickname && (
+                  <p>
+                    {t("已关联 GitHub", "GitHub linked")} @{login}
+                  </p>
+                )}
                 <p role="status">
                   {sync
                     ? t("Star 同步已开启，至 ", "Star sync is on until ") +

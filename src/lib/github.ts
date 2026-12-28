@@ -1,12 +1,13 @@
+import { Members } from "./members";
 import { GithubSessions, syncSeconds, type Grant, type Session } from "./github-sessions";
 import { RefreshBusyError } from "./refresh-lock";
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 export const repo = "jordanxjason08-ironman/Hackathon";
 type Client = { id: string; secret: string };
-type Clients = { login: Client; star: Client; store?: GithubSessions };
+type Clients = { login: Client; star: Client; store?: GithubSessions; members?: Members };
 type Flow = {
-  purpose: "login" | "login-sync" | "sync";
+  purpose: "login" | "login-sync" | "sync" | "link";
   proof: string;
   verifier: string;
   session: string;
@@ -25,6 +26,9 @@ export function clients(): Clients | undefined {
     if (c.login?.id && c.login.secret && c.star?.id && c.star.secret && c.star.id !== c.login.id) {
       const dir = process.env.HACKATHON_GITHUB_SESSION_DIR;
       return {
+        members: process.env.HACKATHON_MEMBER_DIR
+          ? new Members(process.env.HACKATHON_MEMBER_DIR, path + ".member-key")
+          : undefined,
         login: c.login,
         star: c.star,
         store: dir ? new GithubSessions(dir, path + ".session-key") : undefined,
@@ -136,7 +140,7 @@ export function githubService(config: Clients | undefined, origin: string, send 
     return next;
   }
   async function identity(f: Flow, code: string) {
-    const client = config![f.purpose === "login" ? "login" : "star"];
+    const client = config![f.purpose === "login" || f.purpose === "link" ? "login" : "star"];
     const res = await request(
       exchangeUrl,
       "",
@@ -179,11 +183,14 @@ export function githubService(config: Clients | undefined, origin: string, send 
       const stored = sessions.get(sid);
       const user = stored && stored.expires > now ? stored : undefined;
       if (user?.sync && user.sync.until <= now) delete user.sync;
-      const account = () => ({
+      const account = (current = user) => ({
+        ...(config?.members
+          ? { passwordEnabled: true, nickname: current?.nickname ?? null, linked: !!current?.id }
+          : {}),
         enabled: !!config,
-        login: user?.login || null,
-        starred: !!user?.starred,
-        syncUntil: user?.sync?.until ?? null,
+        login: current?.login || null,
+        starred: !!current?.starred,
+        syncUntil: current?.sync?.until ?? null,
       });
       if (action === "session" && req.method === "GET") return json(account());
       if (!config) return json({ error: "disabled" }, 503);
@@ -204,13 +211,14 @@ export function githubService(config: Clients | undefined, origin: string, send 
         flows.delete(state);
         const code = q.get("code");
         if (q.has("error") || !code) return finish("cancel");
-        if (f.purpose === "sync" && (!user || f.version !== user.version)) return finish("expired");
+        if ((f.purpose === "sync" || f.purpose === "link") && (!user || f.version !== user.version))
+          return finish("expired");
 
         try {
           const { id, login, grant } = await identity(f, code);
           const { access, until } = grant;
-          if (user && id !== user.id) return finish("different");
-          const sync = f.purpose !== "login";
+          if (user && f.purpose !== "link" && id !== user.id) return finish("different");
+          const sync = f.purpose === "login-sync" || f.purpose === "sync";
           let starred = user?.starred ?? false;
           // Authorization is read-only here. Even a successful grant must never submit a Star.
           try {
@@ -223,10 +231,18 @@ export function githubService(config: Clients | undefined, origin: string, send 
           if (sync && until <= clock()) return finish("expired");
           const duration = sync ? Math.floor((until - clock()) / 1000) : ttl;
           if (duration <= 0) return finish("expired");
-          if (user && (clock() >= user.expires || f.purpose !== "sync")) return finish("expired");
+          if (user && (clock() >= user.expires || (f.purpose !== "sync" && f.purpose !== "link")))
+            return finish("expired");
           if (!user && (f.purpose === "sync" || memory.size >= 10000)) return finish("retry");
-          const key = user ? sid : token();
+          const linking = f.purpose === "link";
+          if (linking && (!user?.member || user.id || !config.members)) return finish("expired");
+          const member = await config.members?.github(id, login, linking ? user?.member : undefined);
+          if (member?.error || (user?.member && user.member !== member?.uid)) return finish("conflict");
+          if (user && clock() >= user.expires) return finish("expired");
+          const key = user && !linking ? sid : token();
           sessions.set(key, {
+            member: member?.uid,
+            nickname: member?.nickname || undefined,
             id,
             login,
             starred,
@@ -234,7 +250,8 @@ export function githubService(config: Clients | undefined, origin: string, send 
             sync: sync ? grant : undefined,
             version: token(),
           });
-          const r = finish(sync ? "synced" : "welcome");
+          if (linking) sessions.delete(sid);
+          const r = finish(linking ? "linked" : sync ? "synced" : "welcome");
           cookie(r, "sid", key, duration);
           return r;
         } catch {
@@ -247,6 +264,43 @@ export function githubService(config: Clients | undefined, origin: string, send 
         req.headers.get("x-calendar") !== "account-v1"
       )
         return json({ error: "origin" }, 403);
+      if (action === "register" || action === "password" || action === "link") {
+        if (!config.members) return json({ error: "disabled" }, 503);
+        if (
+          action === "link"
+            ? !user?.member || user.id !== 0 || req.headers.get("x-login") !== user.login
+            : !!user
+        )
+          return json({ error: "session" }, 409);
+        const member = await config.members.authenticate(
+          req,
+          action,
+          action === "link" ? user?.member : undefined,
+        );
+        if (member.error || !member.uid) {
+          const error = member.error || "credentials";
+          return json({ error }, error === "limit" ? 429 : error === "credentials" ? 401 : 400);
+        }
+        if (action !== "link") {
+          const key = token();
+          const signedIn: Session = {
+            member: member.uid,
+            nickname: member.nickname,
+            id: member.github || 0,
+            login: member.handle || "local:" + member.uid,
+            starred: false,
+            version: token(),
+            expires: clock() + ttl * 1000,
+          };
+          sessions.set(key, signedIn);
+          const r = json(account(signedIn));
+          cookie(r, "sid", key, ttl);
+          cookie(r, "flow");
+          return r;
+        }
+        if (member.github || member.uid !== user?.member) return json({ error: "session" }, 409);
+      }
+      if (action === "sync" && user && !user.id) return json({ error: "session" }, 409);
       if (action === "login" || action === "login-sync") {
         if (user) return json({ error: "session" }, 409);
       } else if (!user || req.headers.get("x-login") !== user.login) return json({ error: "session" }, 409);
@@ -333,7 +387,7 @@ export function githubService(config: Clients | undefined, origin: string, send 
           return json({ error: "unavailable" }, 502);
         }
       }
-      if (action !== "login" && action !== "login-sync" && action !== "sync")
+      if (action !== "login" && action !== "login-sync" && action !== "sync" && action !== "link")
         return json({ error: "action" }, 404);
       if (flows.size >= 2048) return json({ error: "busy" }, 429);
       const proof = token(),
@@ -349,12 +403,12 @@ export function githubService(config: Clients | undefined, origin: string, send 
         expires: now + 600000,
       });
       const query = new URLSearchParams({
-        client_id: config[action === "login" ? "login" : "star"].id,
+        client_id: config[action === "login" || action === "link" ? "login" : "star"].id,
         redirect_uri: cb,
         state,
         code_challenge: sha(verifier),
         code_challenge_method: "S256",
-        ...(action !== "login" ? { scope: "offline_access" } : {}),
+        ...(action === "login-sync" || action === "sync" ? { scope: "offline_access" } : {}),
         ...(action === "sync" && user ? { login: user.login } : {}),
       });
       const r = json({ url: "https://github.com/login/oauth/authorize?" + query });

@@ -196,3 +196,134 @@
   width: 100%;
   margin-top: 10px;
 }
+
+.gh-modal[data-member] {
+  width: min(390px, calc(100vw - 28px));
+  overscroll-behavior: contain;
+}
+.member-form {
+  display: grid;
+  gap: 15px;
+  padding: 20px 25px 12px;
+}
+.gh-modal .member-form h2 {
+  color: var(--text);
+  margin: 0;
+  font-size: 22px;
+}
+.member-form header .icon-button {
+  width: 34px;
+  height: 34px;
+  background: none;
+  border: none;
+}
+.member-form label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--text);
+}
+.member-form input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  margin-top: 6px;
+  padding: 0 12px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  line-height: 1.4;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+}
+.member-form input::placeholder {
+  color: var(--muted);
+  font-size: 14px;
+}
+.member-form input:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.member-form input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.member-secret {
+  position: relative;
+}
+.member-secret input {
+  padding-right: 44px;
+}
+.member-secret button,
+.member-switch {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.member-secret button {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  height: 44px;
+  width: 44px;
+}
+.member-form .button {
+  width: 100%;
+  justify-content: center;
+  gap: 8px;
+  display: flex;
+  align-items: center;
+}
+.member-form .button svg {
+  flex: none;
+}
+.member-switch {
+  font-size: 14px;
+  min-height: 44px;
+  margin-top: -8px;
+}
+.member-switch strong,
+.member-secret button:hover {
+  color: var(--text);
+}
+.member-switch:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.member-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+}
+.member-or::before,
+.member-or::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: var(--border);
+}
+.gh-modal .member-form p {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.gh-modal .member-form .member-error {
+  color: var(--danger);
+}
+.gh-modal .member-form:has(> button:last-child.button-primary) {
+  padding-bottom: 24px;
+}
+@media (max-width: 420px), (max-height: 680px) {
+  .member-form {
+    gap: 12px;
+    padding: 16px 18px 8px;
+  }
+}
