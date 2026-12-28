@@ -45,7 +45,7 @@
 }
 .gh-modal header,
 .gh-modal footer,
-.gh-modal a {
+.gh-body a {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -67,7 +67,7 @@
   color: var(--muted);
   margin: 0;
 }
-.gh-modal a {
+.gh-body a {
   font-size: 13px;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -77,10 +77,10 @@
   background: var(--bg);
   color: var(--text);
 }
-.gh-modal a:hover {
+.gh-body a:hover {
   text-decoration: underline;
 }
-.gh-modal a svg {
+.gh-body a svg {
   flex: none;
   width: 16px;
   height: 16px;
@@ -174,4 +174,25 @@
   color: var(--text);
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+.gh-invite .button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.gh-invite .button svg {
+  flex: none;
+}
+.gh-invite .gh-skip:has(+ .gh-skip) {
+  color: var(--text);
+  font-weight: 600;
+  margin-top: 6px;
+}
+.gh-sync {
+  margin-top: 14px;
+}
+.gh-sync .button {
+  width: 100%;
+  margin-top: 10px;
 }

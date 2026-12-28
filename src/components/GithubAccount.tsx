@@ -5,20 +5,76 @@ import { Icon } from "./Icon";
 
 const endpoint = "/api/account/github/";
 const repository = "jordanxjason08-ironman/Hackathon";
-type Account = { login: string | null; starred: boolean; enabled: boolean };
-function StarInvitation({ busy, accept, decline }: { busy: boolean; accept: () => void; decline: () => void }) {
+type Account = { login: string | null; starred: boolean; enabled: boolean; syncUntil: number | null };
+function GithubIcon() {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.79-.25.79-.56v-2.16c-3.23.7-3.91-1.37-3.91-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.73.08-.72.08-.72 1.17.08 1.78 1.2 1.78 1.2 1.03 1.78 2.71 1.27 3.38.97.1-.75.41-1.27.74-1.56-2.58-.29-5.3-1.29-5.3-5.74 0-1.27.46-2.31 1.2-3.12-.12-.3-.52-1.48.12-3.08 0 0 .98-.31 3.19 1.19a11.1 11.1 0 0 1 5.82 0c2.21-1.5 3.18-1.19 3.18-1.19.65 1.6.25 2.78.13 3.08.74.81 1.19 1.85 1.19 3.12 0 4.46-2.73 5.44-5.32 5.73.42.36.79 1.07.79 2.16v3.19c0 .31.21.68.8.56A11.6 11.6 0 0 0 12 .7Z" />
+    </svg>
+  );
+}
+type Action = "login" | "login-sync" | "logout" | "sync" | "disconnect" | "star";
+function Invitation({
+  signingIn,
+  sync,
+  busy,
+  act,
+  close,
+}: {
+  signingIn: boolean;
+  sync: boolean;
+  busy: boolean;
+  act: (action: Action) => void;
+  close: () => void;
+}) {
   const { t } = useCopy();
   return (
     <div className="gh-invite">
       <h2 id="gh-heading" tabIndex={-1}>
-        {t("愿意给黑客松日历点个 Star 吗？", "Would you star Hackathon Calendar?")}
+        {signingIn
+          ? t("使用 GitHub 登录", "Sign in with GitHub")
+          : t("愿意给黑客松日历点个 Star 吗？", "Would you star Hackathon Calendar?")}
       </h2>
-      <p id="gh-note">{t("你的支持能帮更多人发现比赛。", "Your support helps others find hackathons.")}</p>
-      <button type="button" disabled={busy} className="button button-primary" onClick={accept}>
-        {busy ? t("连接中…", "Connecting…") : t("愿意，去 GitHub 授权加星", "Yes, star on GitHub")}
-      </button>
-      <button type="button" className="gh-skip" onClick={decline}>
-        {t("暂时不用", "Not now")}
+      <p id="gh-note">
+        {signingIn
+          ? t(
+              "开启同步后，只有你点击「愿意」才会给本项目加星。同步最长 8 小时，可随时关闭。",
+              "Sync lasts up to 8 hours. Only choosing “Yes” stars this project. You can turn sync off anytime.",
+            )
+          : t("你的支持能帮更多人发现比赛。", "Your support helps others find hackathons.")}
+      </p>
+      {signingIn || sync ? (
+        <button
+          type="button"
+          disabled={busy}
+          className="button button-primary"
+          onClick={() => act(signingIn ? "login-sync" : "star")}
+        >
+          {signingIn && <GithubIcon />}
+          {busy
+            ? t("连接中…", "Connecting…")
+            : signingIn
+              ? t("登录并开启 Star 同步", "Sign in and enable Star sync")
+              : t("愿意，在 GitHub 上点 Star", "Yes, star on GitHub")}
+        </button>
+      ) : (
+        <a
+          className="button button-primary"
+          href={"https://github.com/" + repository}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={close}
+        >
+          {t("去 GitHub 点 Star", "Open GitHub to star")}
+        </a>
+      )}
+      {signingIn && (
+        <button type="button" className="gh-skip" disabled={busy} onClick={() => act("login")}>
+          {t("仅登录，不开启同步", "Sign in without sync")}
+        </button>
+      )}
+      <button type="button" disabled={busy} className="gh-skip" onClick={close}>
+        {signingIn ? t("先逛逛", "Keep browsing") : t("暂时不用", "Not now")}
       </button>
     </div>
   );
@@ -27,13 +83,24 @@ function StarInvitation({ busy, accept, decline }: { busy: boolean; accept: () =
 export function GithubAccount() {
   const { en, t } = useCopy();
   const [account, setAccount] = useState<Account | null>(null);
-  const [view, setView] = useState<"account" | "prompt" | "notice" | null>(null);
+  const [view, setView] = useState<"login" | "account" | "prompt" | "notice" | null>(null);
   const [message, say] = useState("");
   const [busy, setBusy] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const login = account?.login;
+  const sync = !!account?.syncUntil && account.syncUntil > Date.now();
+  useEffect(() => {
+    const until = account?.syncUntil;
+    if (!until) return;
+    const timer = setTimeout(
+      () => setAccount((a) => (a?.syncUntil === until ? { ...a, syncUntil: null } : a)),
+      Math.max(0, until - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [account?.syncUntil]);
   const dismissKey = "calendar.star.dismissed." + login;
   function close() {
+    if (busy) return;
     if (view === "prompt" && login) {
       try {
         localStorage.setItem(dismissKey, "1");
@@ -47,7 +114,7 @@ export function GithubAccount() {
   useEffect(() => {
     if (view) {
       dialog.current?.showModal();
-      if (view === "prompt")
+      if (view === "prompt" || view === "login")
         dialog.current?.querySelector<HTMLElement>("#gh-heading")?.focus({ preventScroll: true });
     } else dialog.current?.close();
   }, [view]);
@@ -60,6 +127,10 @@ export function GithubAccount() {
       welcome: t(
         "已登录。报名记录与个人资料仍只保存在当前浏览器。",
         "Signed in. Registrations and profile stay in this browser.",
+      ),
+      synced: t(
+        "已开启 GitHub Star 同步。你可以在账号中随时关闭。",
+        "GitHub Star sync is on. Turn it off anytime in your account.",
       ),
       starred: t("已为黑客松日历点亮 Star，谢谢你的支持！", "You starred Hackathon Calendar. Thank you!"),
       already: t("你已经给项目点过 Star，谢谢支持！", "You’ve already starred the project. Thank you!"),
@@ -84,17 +155,29 @@ export function GithubAccount() {
     };
     async function load() {
       try {
-        const res = await fetch(endpoint + "session", { cache: "no-store", signal: AbortSignal.timeout(6000) });
+        const res = await fetch(endpoint + "session", {
+          cache: "no-store",
+          signal: AbortSignal.timeout(6000),
+        });
         if (!res.ok) throw Error();
         const data: Account = await res.json();
         if (!active) return;
         setAccount(data);
         if (result && Object.hasOwn(messages, result)) {
-          let dismissed = false;
+          let dismissed = false,
+            requested = false;
           try {
+            requested = sessionStorage.getItem("calendar.sync.requested") === data.login;
+            sessionStorage.removeItem("calendar.sync.requested");
             dismissed = localStorage.getItem("calendar.star.dismissed." + data.login) === "1";
           } catch {}
-          if (result === "welcome" && data.login && !data.starred && !dismissed) setView("prompt");
+          if (
+            (result === "welcome" || result === "synced") &&
+            data.login &&
+            !data.starred &&
+            (!dismissed || (result === "synced" && requested))
+          )
+            setView("prompt");
           else {
             say(messages[result]);
             setView("notice");
@@ -112,48 +195,92 @@ export function GithubAccount() {
       active = false;
     };
   }, [en]);
-  async function act(action: "login" | "logout" | "star") {
+  async function act(action: Action) {
     if (busy) return;
     setBusy(true);
     say("");
     try {
       const res = await fetch(endpoint + action, {
         method: "POST",
-        headers: { "X-Calendar": "account-v1", "X-Lang": en ? "en" : "zh", "X-Login": login || "" },
-        signal: AbortSignal.timeout(8000),
+        headers: {
+          "X-Calendar": "account-v1",
+          "X-Lang": en ? "en" : "zh",
+          "X-Login": login || "",
+          ...(action === "star" ? { "X-Star-Confirm": repository } : {}),
+        },
+        signal: AbortSignal.timeout(action === "star" ? 31000 : 8000),
       });
-      if (res.status === 409) {
-        say(t("登录状态已变化，请刷新后重试。", "Your session changed. Refresh to retry."));
+      const data = await res.json();
+      if (!res.ok) {
+        if (data.error === "sync") setAccount((a) => a && { ...a, syncUntil: null });
+        const errors: Record<string, string> = {
+          session: t("登录状态已变化，请刷新后重试。", "Your session changed. Refresh to retry."),
+          sync: t(
+            "同步已关闭或过期，未加星。请在账号中重新开启。",
+            "Sync is off or expired. No Star added. Enable sync in your account.",
+          ),
+          busy: t(
+            "账号请求处理中，请稍后刷新查看结果。",
+            "A request is in progress. Refresh shortly to check the result.",
+          ),
+          unavailable: t(
+            "暂时无法核对 GitHub 状态，未加星。请稍后再试。",
+            "Could not check GitHub. No Star was added. Try again later.",
+          ),
+          unknown: t(
+            "无法确认是否已加星，请打开下方仓库核实。",
+            "Check the repository below to confirm whether the Star was added.",
+          ),
+        };
+        if (!Object.hasOwn(errors, data.error)) throw Error();
+        say(errors[data.error]);
         setView("notice");
         return;
       }
-      if (!res.ok) throw Error();
-      const data = await res.json();
       if (action === "logout") {
-        setAccount({ enabled: true, login: null, starred: false });
-        close();
+        setAccount({ enabled: true, login: null, starred: false, syncUntil: null });
+        setView(null);
         return;
       }
-      if (data.starred) {
-        setAccount((a) => a && { ...a, starred: true });
-        setView("account");
+      if (action === "disconnect") {
+        setAccount(data);
         return;
       }
+      if (action === "star" && data.starred) {
+        setAccount(data);
+        say(
+          t(
+            "已在 GitHub 给黑客松日历点了 Star，感谢支持！",
+            "Hackathon Calendar is starred on GitHub. Thank you!",
+          ),
+        );
+        setView("notice");
+        return;
+      }
+      if (action === "sync" && login)
+        try {
+          sessionStorage.setItem("calendar.sync.requested", login);
+        } catch {}
       if (new URL(data.url).origin !== "https://github.com") throw Error();
       window.location.assign(data.url);
     } catch {
       say(
-        t(
-          "无法连接账号服务。请刷新页面再试，报名资料仍保存在本机。",
-          "Account service unavailable. Refresh and retry. Your profile is still on this device.",
-        ),
+        action === "star"
+          ? t(
+              "未收到 GitHub 确认，请打开下方仓库核实 Star 状态。",
+              "No confirmation received. Check the repository below before trying again.",
+            )
+          : t(
+              "无法连接账号服务。请刷新页面再试，报名资料仍保存在本机。",
+              "Account service unavailable. Refresh and retry. Your profile is still on this device.",
+            ),
       );
       setView("notice");
     } finally {
       setBusy(false);
     }
   }
-  const star = view === "prompt";
+  const star = view === "prompt" || view === "login";
   return (
     <>
       {account?.enabled ? (
@@ -166,12 +293,10 @@ export function GithubAccount() {
               ? t("GitHub 账号", "GitHub account") + " @" + login
               : t("使用 GitHub 登录", "Sign in with GitHub")
           }
-          onClick={() => (login ? setView("account") : void act("login"))}
+          onClick={() => setView(login ? "account" : "login")}
           disabled={busy}
         >
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.79-.25.79-.56v-2.16c-3.23.7-3.91-1.37-3.91-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.73.08-.72.08-.72 1.17.08 1.78 1.2 1.78 1.2 1.03 1.78 2.71 1.27 3.38.97.1-.75.41-1.27.74-1.56-2.58-.29-5.3-1.29-5.3-5.74 0-1.27.46-2.31 1.2-3.12-.12-.3-.52-1.48.12-3.08 0 0 .98-.31 3.19 1.19a11.1 11.1 0 0 1 5.82 0c2.21-1.5 3.18-1.19 3.18-1.19.65 1.6.25 2.78.13 3.08.74.81 1.19 1.85 1.19 3.12 0 4.46-2.73 5.44-5.32 5.73.42.36.79 1.07.79 2.16v3.19c0 .31.21.68.8.56A11.6 11.6 0 0 0 12 .7Z" />
-          </svg>
+          <GithubIcon />
           <span>{login ? "@" + login : busy ? t("连接中", "Connecting") : t("GitHub 登录", "Sign in")}</span>
         </button>
       ) : (
@@ -192,7 +317,7 @@ export function GithubAccount() {
         }}
       >
         {star ? (
-          <StarInvitation busy={busy} accept={() => act("star")} decline={close} />
+          <Invitation signingIn={view === "login"} sync={sync} busy={busy} act={act} close={close} />
         ) : (
           <div className="gh-body">
             <header>
@@ -211,6 +336,33 @@ export function GithubAccount() {
                   "Your profile and registrations stay in this browser. They don’t sync to GitHub.",
                 )}
             </p>
+            {view === "account" && login && (
+              <div className="gh-sync">
+                <p role="status">
+                  {sync
+                    ? t("Star 同步已开启，至 ", "Star sync is on until ") +
+                      new Date(account.syncUntil!).toLocaleTimeString(en ? "en" : "zh-CN", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      }) +
+                      t("。关闭同步不会取消已点的 Star。", ". Turning it off keeps existing Stars.")
+                    : t(
+                        "Star 同步未开启。开启后仍需你确认才会加星。",
+                        "Star sync is off. You’ll still choose whether to star the project.",
+                      )}
+                </p>
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="button button-secondary"
+                  onClick={() => act(sync ? "disconnect" : "sync")}
+                >
+                  {sync
+                    ? t("关闭 GitHub Star 同步", "Turn off GitHub Star sync")
+                    : t("开启 GitHub Star 同步", "Enable GitHub Star sync")}
+                </button>
+              </div>
+            )}
             <a href={"https://github.com/" + repository} target="_blank" rel="noopener noreferrer">
               {repository}
               <Icon name="external" />

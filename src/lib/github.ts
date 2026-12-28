@@ -3,9 +3,10 @@ import { readFileSync } from "node:fs";
 export const repo = "jordanxjason08-ironman/Hackathon";
 type Client = { id: string; secret: string };
 type Clients = { login: Client; star: Client };
-type Session = { id: number; login: string; starred: boolean; expires: number; busy?: boolean };
+type Grant = { access: string; until: number };
+type Session = { sync?: Grant; id: number; login: string; starred: boolean; expires: number; busy?: boolean };
 type Flow = {
-  purpose: keyof Clients;
+  purpose: "login" | "login-sync" | "sync";
   proof: string;
   verifier: string;
   session: string;
@@ -28,6 +29,15 @@ export function clients(): Clients | undefined {
 export function githubService(config: Clients | undefined, origin: string, send = fetch, clock = Date.now) {
   const flows = new Map<string, Flow>(),
     sessions = new Map<string, Session>();
+  // Bound credential lifetime even when no further requests arrive.
+  setInterval(() => {
+    const now = clock();
+    for (const [k, v] of sessions) {
+      if (v.expires <= now) sessions.delete(k);
+      else if (v.sync && v.sync.until <= now) delete v.sync;
+    }
+    for (const [k, v] of flows) if (v.expires <= now) flows.delete(k);
+  }, 60000).unref();
   const cb = origin + "/api/account/github/callback";
   const prefix = origin.startsWith("https:") ? "__Host-hc-" : "hc-";
   const ttl = 8 * 3600;
@@ -66,7 +76,7 @@ export function githubService(config: Clients | undefined, origin: string, send 
     });
   }
   async function identity(f: Flow, code: string) {
-    const client = config![f.purpose];
+    const client = config![f.purpose === "login" ? "login" : "star"];
     const res = await request(
       "https://github.com/login/oauth/access_token",
       "",
@@ -80,14 +90,20 @@ export function githubService(config: Clients | undefined, origin: string, send 
       }).toString(),
     );
     if (!res.ok) throw Error();
-    const access = (await res.json()).access_token;
+    const { access_token: access, expires_in } = await res.json();
+    const until = clock() + 1000 * (Number.isFinite(expires_in) ? Math.min(ttl, expires_in) : ttl);
     if (typeof access !== "string" || !access) throw Error();
     const result = await request(api + "/user", access);
     if (!result.ok) throw Error();
     const { id, login } = await result.json();
-    if (!Number.isSafeInteger(id) || id <= 0 || typeof login !== "string" || !/^[a-zA-Z0-9-]{1,39}$/.test(login))
+    if (
+      !Number.isSafeInteger(id) ||
+      id <= 0 ||
+      typeof login !== "string" ||
+      !/^[a-zA-Z0-9-]{1,39}$/.test(login)
+    )
       throw Error();
-    return { id, login, access };
+    return { id, login, access, until };
   }
   const starUrl = api + "/user/starred/" + repo;
   const json = (data: object, status = 200) => Response.json(data, { status, headers: base });
@@ -103,8 +119,14 @@ export function githubService(config: Clients | undefined, origin: string, send 
         ?.slice(prefix.length + key.length + 1) || "";
     const sid = read("sid"),
       user = sessions.get(sid);
-    if (action === "session" && req.method === "GET")
-      return json({ enabled: !!config, login: user?.login || null, starred: user?.starred || false });
+    if (user?.sync && now >= user.sync.until) delete user.sync;
+    const account = () => ({
+      enabled: !!config,
+      login: user?.login || null,
+      starred: !!user?.starred,
+      syncUntil: user?.sync?.until ?? null,
+    });
+    if (action === "session" && req.method === "GET") return json(account());
     if (!config) return json({ error: "disabled" }, 503);
     if (req.method === "GET" && action === "callback") {
       const q = new URL(req.url).searchParams;
@@ -122,49 +144,41 @@ export function githubService(config: Clients | undefined, origin: string, send 
       flows.delete(state);
       const code = q.get("code");
       if (q.has("error") || !code) return finish("cancel");
-      if (f.purpose === "star" && (!user || user.busy)) return finish("expired");
+      if (f.purpose === "sync" && (!user || user.busy)) return finish("expired");
       if (user) user.busy = true;
       try {
-        const { id, login, access } = await identity(f, code);
-        if (f.purpose === "login") {
-          if (sessions.size >= 10000) return finish("retry");
-          const key = token();
-          let starred = false;
-          try {
-            starred = (await request(starUrl, access)).status === 204;
-          } catch {
-            /* Public star status may not be available. */
-          }
-          if (sid) sessions.delete(sid);
-          sessions.set(key, { id, login, starred, expires: clock() + ttl * 1000 });
-          const r = finish("welcome");
-          cookie(r, "sid", key, ttl);
-          return r;
-        }
-        if (!user || id !== user.id) return finish("different");
-        const current = () => sessions.get(sid) === user && clock() < user.expires;
-        if (!current()) return finish("expired");
-        const check = await request(starUrl, access);
-        if (check.status === 204) {
-          user.starred = true;
-          return finish("already");
-        }
-        if (check.status !== 404 || !current()) return finish("unavailable");
-        // Only an explicit Star flow can write. A lost reply can trigger one read, never a repeated PUT.
-        let confirmed = false;
+        const { id, login, access, until } = await identity(f, code);
+        if (user && id !== user.id) return finish("different");
+        const sync = f.purpose !== "login";
+        let starred = user?.starred ?? false;
+        // Authorization is read-only here. Even a successful grant must never submit a Star.
         try {
-          confirmed = (await request(starUrl, access, "PUT")).status === 204;
+          const check = await request(starUrl, access);
+          if (check.status === 204 || check.status === 404) starred = check.status === 204;
+          else if (sync) return finish("unavailable");
         } catch {
-          /* recheck below */
+          if (sync) return finish("unavailable");
         }
-        if (!confirmed)
-          try {
-            confirmed = (await request(starUrl, access)).status === 204;
-          } catch {
-            /* unknown */
-          }
-        if (confirmed) user.starred = true;
-        return finish(confirmed ? "starred" : "unknown");
+        if (sync && until <= clock()) return finish("expired");
+        if (user) {
+          if (sessions.get(sid) !== user || clock() >= user.expires || f.purpose !== "sync")
+            return finish("expired");
+          user.sync = { access, until: Math.min(user.expires, until) };
+          user.starred = starred;
+          return finish("synced");
+        }
+        if (f.purpose === "sync" || sessions.size >= 10000) return finish("retry");
+        const key = token();
+        sessions.set(key, {
+          id,
+          login,
+          starred,
+          expires: clock() + ttl * 1000,
+          sync: sync ? { access, until } : undefined,
+        });
+        const r = finish(sync ? "synced" : "welcome");
+        cookie(r, "sid", key, ttl);
+        return r;
       } catch {
         return finish("retry");
       } finally {
@@ -177,6 +191,9 @@ export function githubService(config: Clients | undefined, origin: string, send 
       req.headers.get("x-calendar") !== "account-v1"
     )
       return json({ error: "origin" }, 403);
+    if (action === "login" || action === "login-sync") {
+      if (user) return json({ error: "session" }, 409);
+    } else if (!user || req.headers.get("x-login") !== user.login) return json({ error: "session" }, 409);
     if (action === "logout") {
       sessions.delete(sid);
       const r = json({ ok: true });
@@ -184,10 +201,54 @@ export function githubService(config: Clients | undefined, origin: string, send 
       cookie(r, "flow");
       return r;
     }
-    if (action !== "login" && action !== "star") return json({ error: "action" }, 404);
-    if (action === "star" && (!user || user.busy || req.headers.get("x-login") !== user.login))
-      return json({ error: "session" }, 409);
-    if (action === "star" && user?.starred) return json({ starred: true });
+    if (user?.busy) return json({ error: "busy" }, 409);
+    if (action === "disconnect" && user) {
+      delete user.sync;
+      for (const [k, f] of flows) if (f.session === sid) flows.delete(k);
+      return json(account());
+    }
+    if (action === "star" && user) {
+      if (req.headers.get("x-star-confirm") !== repo) return json({ error: "confirm" }, 403);
+      const grant = user.sync;
+      if (!grant) return json({ error: "sync" }, 409);
+      if (user.starred) return json(account());
+      const current = () => sessions.get(sid) === user && user.sync === grant && clock() < grant.until;
+      user.busy = true;
+      try {
+        const readStar = () => request(starUrl, grant.access);
+        const check = await readStar();
+        if (!current()) return json({ error: "sync" }, 409);
+        if (check.status === 204) {
+          user.starred = true;
+          return json(account());
+        }
+        if (check.status === 401 || check.status === 403) {
+          delete user.sync;
+          return json({ error: "sync" }, 409);
+        }
+        if (check.status !== 404) return json({ error: "unavailable" }, 502);
+        // Never retry a write, even on timeout. Resolve ambiguity with one read.
+        try {
+          user.starred = (await request(starUrl, grant.access, "PUT")).status === 204;
+        } catch {
+          /* read back below */
+        }
+        if (!user.starred && current()) {
+          try {
+            user.starred = (await readStar()).status === 204;
+          } catch {
+            /* unknown */
+          }
+        }
+        return user.starred ? json(account()) : json({ error: "unknown" }, 502);
+      } catch {
+        return json({ error: "unavailable" }, 502);
+      } finally {
+        user.busy = false;
+      }
+    }
+    if (action !== "login" && action !== "login-sync" && action !== "sync")
+      return json({ error: "action" }, 404);
     if (flows.size >= 2048) return json({ error: "busy" }, 429);
     const proof = token(),
       state = token(),
@@ -201,12 +262,12 @@ export function githubService(config: Clients | undefined, origin: string, send 
       expires: now + 600000,
     });
     const query = new URLSearchParams({
-      client_id: config[action].id,
+      client_id: config[action === "login" ? "login" : "star"].id,
       redirect_uri: cb,
       state,
       code_challenge: sha(verifier),
       code_challenge_method: "S256",
-      ...(action === "star" && user ? { login: user.login } : {}),
+      ...(action === "sync" && user ? { login: user.login } : {}),
     });
     const r = json({ url: "https://github.com/login/oauth/authorize?" + query });
     cookie(r, "flow", proof, 600);
