@@ -32,8 +32,11 @@ export function SiteHeader() {
         <Link href={calendar} aria-current={active === "calendar" ? "page" : undefined}>
           {t("截止日历", "Calendar")}
         </Link>
-        <Link href={path("/events")} prefetch={false}>
+        <Link href={path("/events")} prefetch={false} aria-current={pathname.startsWith(path("/events")) ? "page" : undefined}>
           {t("赛事目录", "Directory")}
+        </Link>
+        <Link href={path("/me")} prefetch={false} aria-current={pathname === path("/me") ? "page" : undefined}>
+          {t("我的中心", "My events")}
         </Link>
       </nav>
       <div className="header-right">

@@ -11,6 +11,7 @@ Hackathon Calendar is a free bilingual directory of hackathons and innovation ch
 1. Start with [known registration deadlines](https://hackathon.51winwin.com/en/events/registration). A project deadline can fall weeks after registration closes. Check the exact time, time zone, eligibility and remaining places with the organizer.
 2. Explore [AI](https://hackathon.51winwin.com/en/events/ai), [hardware](https://hackathon.51winwin.com/en/events/hardware), [student](https://hackathon.51winwin.com/en/events/students) or [Web3](https://hackathon.51winwin.com/en/events/web3) events. The home page defaults to university, adult and unspecified age groups. Use More filters for younger age groups.
 3. Open a card, then choose Full event details for a shareable link. Switch languages to compare the original listing with the English overview. Event names and posters may be in the original language.
+4. After registering with the organizer, return to the event and select **I’ve registered**. In **My events**, record a decision, change your next check-in or download a calendar reminder. Suggested dates are labeled separately from organizer announcements. Records stay in this browser and are lost if you clear site data.
 
 ## Public feeds
 

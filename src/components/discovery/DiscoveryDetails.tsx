@@ -10,6 +10,7 @@ import { shanghaiStamp } from "@/lib/dates";
 import { ageText, displayTitle, readableText } from "@/lib/present";
 import { rememberPlace } from "../BackLink";
 import { Icon } from "../Icon";
+import { ApplicationMark } from "../tracking/ApplicationMark";
 import { useCoverImage } from "./EventCover";
 
 export function DiscoveryDetails({
@@ -148,6 +149,7 @@ export function DiscoveryDetails({
               )}
             </p>
           )}
+          <ApplicationMark key={event.id} event={event} />
           {source && source !== actionUrl ? (
             <a className="text-link" href={source} target="_blank" rel="noopener noreferrer">
               {t("来源原文", "Original source")}
