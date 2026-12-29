@@ -1,4 +1,5 @@
 "use client";
+import { trackCalendarAction } from "@/components/VisitTracker";
 import { useMatch } from "../registration/Support";
 import { Registration } from "../registration/Registration";
 import { useCopy } from "@/components/Locale";
@@ -60,10 +61,11 @@ export function DiscoveryDetails({
         "暂未收录赛事简介。请前往官方页面了解挑战内容、参赛要求和具体安排。",
         "See the official event page for the challenge brief, entry requirements and schedule.",
       );
+  const canRegister = !ended && meta.status !== "closed" && meta.kind === "registration" && !!meta.date;
   const action =
     ended || meta.status === "closed"
       ? t("查看赛事原文", "Official event page")
-      : meta.kind === "registration" && meta.date
+      : canRegister
         ? t("前往官方报名", "Register on the official site")
         : meta.kind === "submission" && meta.date
           ? t("查看参赛规则", "Check the rules")
@@ -140,7 +142,9 @@ export function DiscoveryDetails({
         {original && original !== title ? <p className="original-title">{original}</p> : null}
         <div className="detail-action-row">
           {actionUrl ? (
-            <a className={match ? "button button-secondary" : "button button-primary"} href={actionUrl} target="_blank" rel="noopener noreferrer">
+            <a className={match ? "button button-secondary" : "button button-primary"} href={actionUrl}
+              onClick={canRegister ? () => trackCalendarAction("apply") : undefined}
+              target="_blank" rel="noopener noreferrer">
               {action}
               <Icon name="external" />
             </a>

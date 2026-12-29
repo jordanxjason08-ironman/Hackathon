@@ -1,4 +1,5 @@
 "use client";
+import { trackCalendarAction } from "@/components/VisitTracker";
 
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -22,6 +23,7 @@ export function ApplicationMark({ event }: { event: EventItem }) {
     setBusy(true);
     setFailed(false);
     const result = await changeApplication({ type: "add", listing: listingSnapshot(event) });
+    if (result === "saved") trackCalendarAction("follow");
     setFailed(result === "failed");
     writing.current = false;
     setBusy(false);

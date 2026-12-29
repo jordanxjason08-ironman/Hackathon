@@ -1,5 +1,3 @@
-import { visitedBeforeThisPage } from "./VisitTracker";
-
 const invitation = "calendar.signup.v1";
 
 export function rememberAccount() {
@@ -10,14 +8,8 @@ export function rememberAccount() {
   }
 }
 
-export function onGuestReturn(open: () => void) {
+export function inviteGuest(open: () => void) {
   try {
-    const returning = visitedBeforeThisPage();
-    // Pages such as /me do not send visit analytics.
-    if (!returning) {
-      localStorage.setItem("calendar.visited", "1");
-      return;
-    }
     if (localStorage.getItem(invitation)) return;
     const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
     if (nav?.type === "back_forward") return;

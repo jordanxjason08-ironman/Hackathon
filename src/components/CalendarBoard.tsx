@@ -1,4 +1,5 @@
 "use client";
+import { trackCalendarAction } from "@/components/VisitTracker";
 
 import { useCopy } from "@/components/Locale";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -209,6 +210,7 @@ export function CalendarBoard({ today, feed }: { today: string; feed: ReturnType
   }, [detailOpen, selectedId]);
 
   function selectEvent(event: EventItem) {
+    trackCalendarAction({ event: event.id });
     lastTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     update((params) => {
       params.set("event", event.id);

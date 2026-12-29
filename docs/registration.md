@@ -2,6 +2,10 @@
 
 在主办方网站完成报名，回到赛事页点击「我已报名」。在「我的中心」记录预计查收时间和结果，也能下载日历提醒。报名资料、作品主页和跟进记录都只在当前浏览器保存。清除网站数据会删除这些内容。登录为可选功能，不会把报名资料同步到账号。
 
+首次打开网站时，未登录访客会看到一次注册提示。可以关闭后继续浏览，也可以切换到登录。注册后，在「我的报名资料」里主动保存个人资料，下次可在同一浏览器复用。自动提示展示时只发送一次性的随机展示编号用于计次，不含填写的资料。
+
+New visitors can dismiss the sign-up prompt or switch to sign-in. Save your profile in this browser to reuse it for future applications. The profile does not sync across devices. Automatic prompts are counted with a random ID per display, without form data.
+
 ## 选择填表方式
 
 - 已验证的飞书报名表可直接勾选字段预填。内容会进入目标网址，可能出现在浏览记录里。初次体验使用虚构示例，请勿提交。

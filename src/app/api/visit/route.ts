@@ -1,3 +1,4 @@
+import { acceptAction, appendAction } from "@/lib/calendar-actions";
 import { randomUUID } from "node:crypto";
 import { acceptVisit, appendVisit } from "@/lib/analytics";
 
@@ -30,9 +31,14 @@ export async function POST(request: Request) {
   } catch {
     return invalid(400);
   }
-  const row = acceptVisit(body, request.headers.get("user-agent"));
-  if (!row) return invalid(400);
   try {
+    const action = acceptAction(body);
+    if (action) {
+      appendAction(action);
+      return Response.json({ ok: true });
+    }
+    const row = acceptVisit(body, request.headers.get("user-agent"));
+    if (!row) return invalid(400);
     appendVisit(row);
     return Response.json({ ok: true });
   } catch {

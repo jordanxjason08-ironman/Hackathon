@@ -171,6 +171,14 @@ export function MemberForm({
           <Icon name="close" />
         </button>
       </header>
+      {register && (
+        <p className="member-benefit">
+          {t(
+            "注册后，你可以把个人资料保存在当前浏览器，下次报名时直接复用。",
+            "After signing up, you can save your details in this browser and reuse them for future applications.",
+          )}
+        </p>
+      )}
       {link && (
         <p>
           {t(

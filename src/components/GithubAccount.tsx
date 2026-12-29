@@ -1,7 +1,8 @@
 "use client";
+import { trackCalendarAction } from "@/components/VisitTracker";
 import { useEffect, useRef, useState } from "react";
 import { useCopy } from "./Locale";
-import { rememberAccount, onGuestReturn } from "./guest-return";
+import { rememberAccount, inviteGuest } from "./guest-return";
 import { Icon } from "./Icon";
 import { MemberForm, type Account } from "./MemberForm";
 
@@ -49,7 +50,10 @@ function Invitation({
           type="button"
           disabled={busy}
           className="button button-primary"
-          onClick={() => act(signingIn ? "login-sync" : "star")}
+          onClick={() => {
+            if (!signingIn) trackCalendarAction("starClick");
+            act(signingIn ? "login-sync" : "star");
+          }}
         >
           {signingIn && <GithubIcon />}
           {busy
@@ -64,7 +68,10 @@ function Invitation({
           href={"https://github.com/" + repository}
           target="_blank"
           rel="noopener noreferrer"
-          onClick={close}
+          onClick={() => {
+            trackCalendarAction("starClick");
+            close();
+          }}
         >
           {t("去 GitHub 点 Star", "Open GitHub to star")}
         </a>
@@ -90,6 +97,7 @@ export function GithubAccount() {
   const [message, say] = useState("");
   const [busy, setBusy] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const promptReported = useRef(false);
   const login = account?.login;
   const name = account?.nickname || (login ? "@" + login : "");
   const local = account?.linked === false && !!login;
@@ -137,6 +145,18 @@ export function GithubAccount() {
       if (view === "prompt" || view === "login" || view === "register")
         dialog.current?.querySelector<HTMLElement>("#gh-heading")?.focus({ preventScroll: true });
     } else dialog.current?.close();
+  }, [view]);
+  useEffect(() => {
+    // Only the automatic invitation sets view to register. A manual mode switch stays in member.
+    if (view !== "register") return;
+    function report() {
+      if (promptReported.current || document.hidden || !dialog.current?.open) return;
+      promptReported.current = true;
+      trackCalendarAction("signupPrompt");
+    }
+    report();
+    document.addEventListener("visibilitychange", report);
+    return () => document.removeEventListener("visibilitychange", report);
   }, [view]);
   useEffect(() => {
     let active = true;
@@ -194,7 +214,7 @@ export function GithubAccount() {
         setAccount(data);
         if (data.login) rememberAccount();
         else if (!result && data.login === null && data.enabled && data.passwordEnabled) {
-          cancelInvite = onGuestReturn(() => setView((current) => current ?? "register"));
+          cancelInvite = inviteGuest(() => setView((current) => current ?? "register"));
         }
         if (result && Object.hasOwn(messages, result)) {
           let dismissed = false,

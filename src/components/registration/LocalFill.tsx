@@ -1,4 +1,5 @@
 "use client";
+import { trackCalendarAction } from "@/components/VisitTracker";
 import { useState, useRef } from "react";
 import { useCopy } from "../Locale";
 import { keys, labels, type Profile, type Field } from "@/lib/registration";
@@ -44,6 +45,7 @@ export function LocalFill({ target, profile }: { target: { id: string; url: stri
     fields: t("所选资料已变化，请重新识别并勾选。", "Scan and select fields again."),
   };
   async function act(action: "open" | "scan" | "fill") {
+    if (action === "open") trackCalendarAction("apply");
     if (lock.current) return;
     lock.current = true;
     setBusy(true);

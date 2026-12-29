@@ -315,6 +315,11 @@
   font-size: 13px;
   line-height: 1.55;
 }
+.gh-modal .member-form .member-benefit {
+  margin: -6px 0 0;
+  color: var(--text);
+  text-wrap: pretty;
+}
 .gh-modal .member-form .member-error {
   color: var(--danger);
 }

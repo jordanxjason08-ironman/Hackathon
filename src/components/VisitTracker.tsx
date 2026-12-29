@@ -6,21 +6,6 @@ import { isVisitPath, sourceDomain } from "@/lib/visit-paths";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
-// Capture once per document, before tracking can create a first-time visitor ID.
-// Both Suspense boundaries can hydrate first. Never send an ID to the account API.
-let previousVisit: boolean | undefined;
-export function visitedBeforeThisPage() {
-  if (previousVisit === undefined) {
-    try {
-      previousVisit = /^[a-f0-9]{32}$/.test(localStorage.getItem("hackathon-vid") || "") ||
-        localStorage.getItem("calendar.visited") === "1";
-    } catch {
-      previousVisit = false;
-    }
-  }
-  return previousVisit;
-}
-
 function randomId() {
   const bytes = new Uint8Array(16);
   crypto.getRandomValues(bytes);
@@ -44,6 +29,28 @@ function send(body: string) {
     body,
     keepalive: true,
   }).catch(() => {});
+}
+
+// A side-panel selection has no route change. Do not count the default preview.
+export function trackCalendarAction(action: import("@/lib/calendar-actions").CalendarAction | { event: string }) {
+  try {
+    // An impression has its own id for deduplication, never a browser or member id.
+    let payload;
+    if (action === "signupPrompt") {
+      payload = { kind: action, eventId: randomId() };
+    } else {
+      const vid = storedId(localStorage, "hackathon-vid");
+      payload = typeof action === "string"
+        ? { kind: action, vid }
+        : { kind: "view", vid, sid: storedId(sessionStorage, "hackathon-sid"), path: "/event/" + action.event, source: "internal" };
+    }
+    void fetch(BASE + "/api/visit", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload), referrerPolicy: "no-referrer", credentials: "omit", keepalive: true,
+    }).catch(() => {});
+  } catch {
+    // Storage or tracking may be disabled. Never block the original action.
+  }
 }
 
 function visitSource() {
@@ -77,7 +84,6 @@ function VisitObserver() {
     let vid = "";
     let sid = "";
     try {
-      visitedBeforeThisPage();
       vid = storedId(localStorage, "hackathon-vid");
       sid = storedId(sessionStorage, "hackathon-sid");
     } catch {

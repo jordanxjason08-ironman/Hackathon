@@ -1,4 +1,5 @@
 "use client";
+import { trackCalendarAction } from "@/components/VisitTracker";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useCopy } from "../Locale";
@@ -28,7 +29,10 @@ export function Registration({ target, match }: { target?: Target; match?: Match
         type="button"
         aria-haspopup="dialog"
         className={"button reg-open " + (match ? "button-primary" : "button-secondary")}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          if (target && match) trackCalendarAction("apply");
+          setOpen(true);
+        }}
       >
         {!target
           ? t("我的报名资料", "Registration profile")
@@ -203,7 +207,10 @@ function Sheet({ target, match, close }: { target?: Target; match?: Match; close
   function go() {
     if (!smart || !ready) return;
     const link = prefill(target.url, data, picked);
-    if (link) window.open(link, "_blank", "noopener,noreferrer");
+    if (link) {
+      trackCalendarAction("apply");
+      window.open(link, "_blank", "noopener,noreferrer");
+    }
   }
   const host = target && platform(target.url);
   const heading = draft
@@ -438,6 +445,7 @@ function Sheet({ target, match, close }: { target?: Target; match?: Match; close
               <a
                 className={"button " + (smart || local ? "button-secondary" : "button-primary")}
                 href={target.url}
+                onClick={() => trackCalendarAction("apply")}
                 target="_blank"
                 rel="noopener noreferrer"
               >
