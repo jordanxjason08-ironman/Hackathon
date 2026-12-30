@@ -4,9 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { useCopy } from "./Locale";
 import { rememberAccount, inviteGuest } from "./guest-return";
 import { Icon } from "./Icon";
-import { MemberForm, type Account } from "./MemberForm";
+import { MemberForm } from "./MemberForm";
+import { readSession, useMemberAccess } from "./MemberAccess";
 
 const endpoint = "/api/account/github/";
+const returnKey = "calendar.return-event";
 const repository = "jordanxjason08-ironman/Hackathon";
 function GithubIcon() {
   return (
@@ -90,11 +92,7 @@ function Invitation({
 
 export function GithubAccount() {
   const { en, t } = useCopy();
-  const [account, setAccount] = useState<Account | null>(null);
-  const [view, setView] = useState<
-    "register" | "member" | "link" | "login" | "account" | "prompt" | "notice" | null
-  >(null);
-  const [message, say] = useState("");
+  const { account, setAccount, view, setView, message, say, pending, changed, complete } = useMemberAccess();
   const [busy, setBusy] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const promptReported = useRef(false);
@@ -104,20 +102,20 @@ export function GithubAccount() {
   const member = view === "register" || view === "member" || view === "link";
   const sync = !!account?.syncUntil && account.syncUntil > Date.now();
   useEffect(() => {
-    const until = account?.syncUntil;
-    if (!until) return;
+    if (!account?.expiresAt && !account?.syncUntil) return;
+    const expires = account.expiresAt ?? account.syncUntil!;
+    const until = Math.min(expires, account.syncUntil ?? expires);
     // Browsers clamp timers longer than about 25 days.
     let timer: ReturnType<typeof setTimeout>;
     function schedule() {
       clearTimeout(timer);
-      const remaining = until! - Date.now();
+      const remaining = until - Date.now();
       if (remaining > 0) timer = setTimeout(schedule, Math.min(remaining, 2147483647));
-      else
-        setAccount((a) =>
-          a && a.syncUntil === until
-            ? { ...a, login: null, nickname: null, linked: false, syncUntil: null, starred: false }
-            : a,
-        );
+      else if (account && expires > Date.now()) setAccount({ ...account, syncUntil: null });
+      else if (account) {
+        setAccount({ enabled: account.enabled, passwordEnabled: account.passwordEnabled, login: null, starred: false, syncUntil: null });
+        setView(null);
+      }
     }
     schedule();
     document.addEventListener("visibilitychange", schedule);
@@ -125,10 +123,11 @@ export function GithubAccount() {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", schedule);
     };
-  }, [account?.syncUntil]);
+  }, [account, setAccount, setView]);
   const dismissKey = "calendar.star.dismissed." + login;
   function close() {
     if (busy) return;
+    pending.current = null;
     if (view === "prompt" && login) {
       try {
         localStorage.setItem(dismissKey, "1");
@@ -204,14 +203,21 @@ export function GithubAccount() {
     };
     async function load() {
       try {
-        const res = await fetch(endpoint + "session", {
-          cache: "no-store",
-          signal: AbortSignal.timeout(6000),
-        });
-        if (!res.ok) throw Error();
-        const data: Account = await res.json();
+        const data = await readSession();
         if (!active) return;
-        setAccount(data);
+        if (result && data.login) changed(data);
+        else setAccount(data);
+        if (result) {
+          // Only restore navigation after OAuth. Never infer a follow from a URL or browser storage.
+          try {
+            const id = sessionStorage.getItem(returnKey);
+            sessionStorage.removeItem(returnKey);
+            if (data.login && (result === "welcome" || result === "synced") && id && /^[a-f0-9]{8}$/.test(id)) {
+              location.replace((en ? "/en" : "") + "/event/" + id + hash);
+              return;
+            }
+          } catch { /* The account page remains available without storage. */ }
+        }
         if (data.login) rememberAccount();
         else if (!result && data.login === null && data.enabled && data.passwordEnabled) {
           cancelInvite = inviteGuest(() => setView((current) => current ?? "register"));
@@ -266,7 +272,7 @@ export function GithubAccount() {
       });
       const data = await res.json();
       if (!res.ok) {
-        if (data.error === "sync") setAccount((a) => a && { ...a, syncUntil: null });
+        if (data.error === "sync" && account) setAccount({ ...account, syncUntil: null });
         const errors: Record<string, string> = {
           session: t("登录状态已变化，请刷新后重试。", "Your session changed. Refresh to retry."),
           sync: t(
@@ -300,7 +306,7 @@ export function GithubAccount() {
         return;
       }
       if (action === "logout") {
-        setAccount({
+        changed({
           enabled: true,
           passwordEnabled: account?.passwordEnabled,
           login: null,
@@ -330,6 +336,13 @@ export function GithubAccount() {
           sessionStorage.setItem("calendar.sync.requested", login);
         } catch {}
       if (new URL(data.url).origin !== "https://github.com") throw Error();
+      if (action === "login" || action === "login-sync") {
+        try {
+          const id = pending.current?.eventId;
+          if (id) sessionStorage.setItem(returnKey, id);
+          else sessionStorage.removeItem(returnKey);
+        } catch { /* OAuth still works when storage is disabled. */ }
+      }
       window.location.assign(data.url);
     } catch {
       say(
@@ -376,7 +389,7 @@ export function GithubAccount() {
           <span>{login ? name : busy ? t("连接中", "Connecting") : t("登录", "Sign in")}</span>
         </button>
       ) : (
-        <span className="free-note">{t("免费开放 · 无需登录", "Free · No account needed")}</span>
+        <span className="free-note">{t("免费浏览", "Free to browse")}</span>
       )}
       <dialog
         className="gh-modal"
@@ -405,8 +418,7 @@ export function GithubAccount() {
             setBusy={setBusy}
             complete={(value) => {
               rememberAccount();
-              setAccount(value);
-              setView(null);
+              complete(value);
             }}
           />
         ) : star ? (
@@ -420,7 +432,7 @@ export function GithubAccount() {
               </button>
             </header>
             <h2 id="gh-heading">
-              {view === "notice" ? t("GitHub 消息", "GitHub update") : t("我的账号", "My account")}
+              {view === "notice" ? t("账号提示", "Account update") : t("我的账号", "My account")}
             </h2>
             <p role="status">
               {message ||

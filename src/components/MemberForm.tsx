@@ -10,6 +10,8 @@ export type Account = {
   starred: boolean;
   syncUntil: number | null;
   passwordEnabled?: boolean;
+  scope?: string;
+  expiresAt?: number;
   nickname?: string | null;
   linked?: boolean;
 };

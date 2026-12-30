@@ -57,7 +57,9 @@ export function githubService(config: Clients | undefined, origin: string, send 
   }
   const cb = origin + "/api/account/github/callback";
   const prefix = origin.startsWith("https:") ? "__Host-hc-" : "hc-";
-  const ttl = 8 * 3600;
+  // A fresh sign-in or explicit GitHub authorization starts a fixed site session.
+  // Star grants may expire earlier and must never control the session lifetime.
+  const sessionSeconds = 90 * 86400;
   const base = {
     "Cache-Control": "private, no-store",
     "Referrer-Policy": "no-referrer",
@@ -184,6 +186,10 @@ export function githubService(config: Clients | undefined, origin: string, send 
       const user = stored && stored.expires > now ? stored : undefined;
       if (user?.sync && user.sync.until <= now) delete user.sync;
       const account = (current = user) => ({
+        ...(current ? {
+          scope: sha("calendar-local:" + (current.member ? "member:" + current.member : "github:" + current.id)),
+          expiresAt: current.expires,
+        } : {}),
         ...(config?.members
           ? { passwordEnabled: true, nickname: current?.nickname ?? null, linked: !!current?.id }
           : {}),
@@ -229,8 +235,6 @@ export function githubService(config: Clients | undefined, origin: string, send 
             if (sync) return finish("unavailable");
           }
           if (sync && until <= clock()) return finish("expired");
-          const duration = sync ? Math.floor((until - clock()) / 1000) : ttl;
-          if (duration <= 0) return finish("expired");
           if (user && (clock() >= user.expires || (f.purpose !== "sync" && f.purpose !== "link")))
             return finish("expired");
           if (!user && (f.purpose === "sync" || memory.size >= 10000)) return finish("retry");
@@ -246,13 +250,13 @@ export function githubService(config: Clients | undefined, origin: string, send 
             id,
             login,
             starred,
-            expires: sync ? until : clock() + ttl * 1000,
+            expires: clock() + sessionSeconds * 1000,
             sync: sync ? grant : undefined,
             version: token(),
           });
           if (linking) sessions.delete(sid);
           const r = finish(linking ? "linked" : sync ? "synced" : "welcome");
-          cookie(r, "sid", key, duration);
+          cookie(r, "sid", key, sessionSeconds);
           return r;
         } catch {
           return finish("retry");
@@ -264,6 +268,13 @@ export function githubService(config: Clients | undefined, origin: string, send 
         req.headers.get("x-calendar") !== "account-v1"
       )
         return json({ error: "origin" }, 403);
+      if (action === "local-key") {
+        if (!user?.member || !config.members || req.headers.get("x-calendar-scope") !== account().scope)
+          return json({ error: "session" }, 403);
+        return new Response(config.members.localKeys(user.member), {
+          headers: { ...base, "Content-Type": "application/octet-stream", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin" },
+        });
+      }
       if (action === "register" || action === "password" || action === "link") {
         if (!config.members) return json({ error: "disabled" }, 503);
         if (
@@ -290,11 +301,11 @@ export function githubService(config: Clients | undefined, origin: string, send 
             login: member.handle || "local:" + member.uid,
             starred: false,
             version: token(),
-            expires: clock() + ttl * 1000,
+            expires: clock() + sessionSeconds * 1000,
           };
           sessions.set(key, signedIn);
           const r = json(account(signedIn));
-          cookie(r, "sid", key, ttl);
+          cookie(r, "sid", key, sessionSeconds);
           cookie(r, "flow");
           return r;
         }
@@ -315,12 +326,9 @@ export function githubService(config: Clients | undefined, origin: string, send 
       if (action === "disconnect" && user) {
         delete user.sync;
         user.version = token();
-        user.expires = Math.min(user.expires, clock() + ttl * 1000);
         sessions.set(sid, user);
         for (const [k, f] of flows) if (f.session === sid) flows.delete(k);
-        const r = json(account());
-        cookie(r, "sid", sid, Math.floor((user.expires - clock()) / 1000));
-        return r;
+        return json(account());
       }
       if (action === "star" && user) {
         if (req.headers.get("x-star-confirm") !== repo) return json({ error: "confirm" }, 403);
@@ -331,7 +339,6 @@ export function githubService(config: Clients | undefined, origin: string, send 
         const disable = () => {
           delete user.sync;
           user.version = token();
-          user.expires = Math.min(user.expires, clock() + ttl * 1000);
           sessions.set(sid, user);
           return json({ error: "sync" }, 409);
         };
@@ -341,7 +348,6 @@ export function githubService(config: Clients | undefined, origin: string, send 
             const next = await renew(grant, user.id);
             if (!next || !current() || clock() >= next.until) return disable();
             user.sync = grant = next;
-            user.expires = Math.min(user.expires, next.until);
             sessions.set(sid, user);
           } catch {
             return json({ error: "renew" }, 503);
@@ -416,7 +422,7 @@ export function githubService(config: Clients | undefined, origin: string, send 
       return r;
     };
     try {
-      if (action === "session" || !/^[\w-]{43}$/.test(sid) || !sessions.get(sid))
+      if (action === "session" || action === "local-key" || !/^[\w-]{43}$/.test(sid) || !sessions.get(sid))
         return await processRequest();
       if (busy.has(sid)) return json({ error: "busy" }, 409);
       busy.add(sid);

@@ -3,26 +3,55 @@ import { trackCalendarAction } from "@/components/VisitTracker";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useCopy } from "../Locale";
+import { isSealed, localPrivacy } from "@/lib/local-privacy";
+import { useMemberAccess } from "../MemberAccess";
 import { Icon } from "../Icon";
 import { keys, labels, platform, prefill, type Field, type Profile, type Match } from "@/lib/registration";
 import sample from "@/lib/registration-sample.json";
 import { LocalFill } from "./LocalFill";
 import { useSupport, readSupport, enableLocal, liveOrigin } from "./Support";
 
-const storageKey = "calendar.profile.v1";
+const profileKey = (owner: string) => "calendar.profile.v2." + owner;
 type Target = { id: string; title: string; url: string };
-function loadProfile() {
-  const parsed = JSON.parse(localStorage.getItem(storageKey) || "null");
-  const result: Profile = {};
-  for (const key of keys)
-    if (typeof parsed?.[key] === "string" && parsed[key].trim()) result[key] = parsed[key].trim();
-  return Object.keys(result).length ? result : null;
+function parseProfile(value: unknown): Profile {
+  if (!value || typeof value !== "object") throw Error("invalid local profile");
+  const fields = Object.entries(value);
+  if (!fields.length || fields.some(([k,v]) => !keys.includes(k as Field) || typeof v !== "string")) throw Error("invalid local fields");
+  return value as Profile;
 }
+
+async function encryptProfile(owner: string, profile: Profile) {
+  const box = await localPrivacy(owner);
+  const record = await box.seal("profile", profile);
+  if (JSON.stringify(await box.open("profile",record)) !== JSON.stringify(profile)) throw Error("profile verification failed");
+  return JSON.stringify(record);
+}
+
+async function loadProfile(owner: string) {
+  const key = profileKey(owner);
+  const raw = localStorage.getItem(key);
+  if (raw === null) return { profile: null, raw };
+  const value: unknown = JSON.parse(raw);
+  if (isSealed(value)) {
+    const box = await localPrivacy(owner);
+    return { profile: parseProfile(await box.open("profile", value)), raw };
+  }
+  const profile = parseProfile(value);
+  const stored = await encryptProfile(owner,profile);
+  if (localStorage.getItem(key) !== raw) throw Error("profile already updated");
+  localStorage.setItem(key,stored);
+  return { profile, raw: stored };
+}
+
 export function Registration({ target, match }: { target?: Target; match?: Match }) {
   const { t } = useCopy();
   const local = useSupport()?.local;
   const tested = local?.some((e) => e.id === target?.id);
-  const [open, setOpen] = useState(false);
+  const { owner, signIn } = useMemberAccess();
+  const [open, setOpen] = useState<{ owner: string | null; edit?: boolean } | null>(null);
+  useEffect(() => {
+    if (open && open.owner !== owner) setOpen(null);
+  }, [open, owner]);
   return (
     <>
       <button
@@ -31,7 +60,7 @@ export function Registration({ target, match }: { target?: Target; match?: Match
         className={"button reg-open " + (match ? "button-primary" : "button-secondary")}
         onClick={() => {
           if (target && match) trackCalendarAction("apply");
-          setOpen(true);
+          setOpen({ owner });
         }}
       >
         {!target
@@ -44,7 +73,11 @@ export function Registration({ target, match }: { target?: Target; match?: Match
                 ? t("尝试智能填表", "Try autofill")
                 : t("报名助手", "Registration helper")}
       </button>
-      {open && createPortal(<Sheet target={target} match={match} close={() => setOpen(false)} />, document.body)}
+      {open && open.owner === owner && createPortal(
+        <Sheet key={owner || "guest"} target={target} match={match}
+          startEditing={!!open.edit}
+          login={() => signIn((scope) => setOpen({ owner: scope, edit: true }), target?.id)}
+          close={() => setOpen(null)} />, document.body)}
     </>
   );
 }
@@ -86,7 +119,11 @@ export function RegistrationSummary() {
     </div>
   );
 }
-function Sheet({ target, match, close }: { target?: Target; match?: Match; close: () => void }) {
+function Sheet({ target, match, startEditing, login, close }: {
+  target?: Target; match?: Match; startEditing: boolean; login: () => void; close: () => void;
+}) {
+  const { owner, verify } = useMemberAccess();
+  const [checking, check] = useState(false);
   const { en, t } = useCopy();
   const local = useSupport()?.local;
   const dialog = useRef<HTMLDialogElement>(null);
@@ -98,6 +135,8 @@ function Sheet({ target, match, close }: { target?: Target; match?: Match; close
   const [failed, fail] = useState(false);
   const [copied, mark] = useState<Field | null>(null);
   const [blocked, block] = useState(false);
+  const [loading, setLoading] = useState(!!owner);
+  const saved = useRef<string | null>(null);
   const data = profile || sample;
   const smart = !!target && !!match && !failed;
   const fieldName = (k: Field) => (en ? labels[k] : k);
@@ -106,18 +145,24 @@ function Sheet({ target, match, close }: { target?: Target; match?: Match; close
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
-    try {
-      const current = loadProfile();
-      setProfile(current);
-      select(current ? [] : keys);
-    } catch {
-      block(true);
-      select(keys);
-    }
+    let live = true;
+    if (!owner) select(keys);
+    else void loadProfile(owner).then(({profile, raw}) => {
+      if (!live) return;
+      saved.current = raw;
+      if (startEditing) edit(profile || {});
+      setProfile(profile);
+      select(profile ? [] : keys);
+    }).catch(() => {
+      if (live) block(true);
+    }).finally(() => {
+      if (live) setLoading(false);
+    });
     return () => {
+      live = false;
       el.close();
     };
-  }, []);
+  }, [owner, startEditing]);
   const signature = JSON.stringify(match);
   useEffect(() => {
     if (!signature) return;
@@ -133,8 +178,15 @@ function Sheet({ target, match, close }: { target?: Target; match?: Match; close
       live = false;
     };
   }, [signature]);
-  function save() {
-    if (!draft) return;
+  async function canWrite(scope: string) {
+    check(true);
+    const result = await verify(scope);
+    check(false);
+    if (result === "offline") tell(t("无法核对登录状态，资料未更改。请联网后重试。", "Could not verify your session. Your profile is unchanged. Reconnect and retry."));
+    return result === "ok" && !!dialog.current?.open;
+  }
+  async function save() {
+    if (!owner || !draft || checking) return;
     const clean: Profile = {};
     for (const key of keys) if (draft[key]?.trim()) clean[key] = draft[key]!.trim();
     if (!Object.keys(clean).length) {
@@ -143,28 +195,40 @@ function Sheet({ target, match, close }: { target?: Target; match?: Match; close
     }
     if (clean.邮箱 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean.邮箱)) {
       tell(t("邮箱格式有误，请按 name@example.com 填写。", "Enter an email such as name@example.com."));
-      dialog.current?.querySelector<HTMLInputElement>('[name="邮箱"]')?.focus();
+      dialog.current?.querySelector<HTMLTextAreaElement>('[name="邮箱"]')?.focus();
       return;
     }
+    if (!(await canWrite(owner))) return;
     try {
-      localStorage.setItem(storageKey, JSON.stringify(clean));
+      check(true);
+      const encrypted = await encryptProfile(owner, clean);
+      if (!dialog.current?.open) return;
+      if (localStorage.getItem(profileKey(owner)) !== saved.current) {
+        tell(t("另一页已修改资料。输入仍在，请复制后重新打开核对。", "Another tab changed the profile. Copy your draft and reopen to review."));
+        return;
+      }
+      localStorage.setItem(profileKey(owner), encrypted);
+      saved.current = encrypted;
     } catch {
       tell(
         t(
-          "本机无法保存，请允许网站存储后重试。已填写的内容仍在。",
-          "Allow site storage and retry. Your draft is still here.",
+          "资料未保存，输入已保留。请检查网络和网站存储权限后重试。",
+          "Not saved. Your draft is still here. Check your connection and site storage, then retry.",
         ),
       );
       return;
+    } finally {
+      check(false);
     }
     setProfile(clean);
     edit(null);
     select([]);
     mark(null);
     block(false);
-    tell(t("已保存在当前浏览器。", "Saved in this browser."));
+    tell(t("资料已保存。", "Profile saved."));
   }
-  function clear() {
+  async function clear() {
+    if (!owner || checking) return;
     if (
       !confirm(
         t(
@@ -174,8 +238,14 @@ function Sheet({ target, match, close }: { target?: Target; match?: Match; close
       )
     )
       return;
+    if (!(await canWrite(owner))) return;
     try {
-      localStorage.removeItem(storageKey);
+      if (localStorage.getItem(profileKey(owner)) !== saved.current) {
+        tell(t("另一页已修改资料，未删除。请重新打开核对。", "Profile changed in another tab. Nothing was deleted. Reopen to review."));
+        return;
+      }
+      localStorage.removeItem(profileKey(owner));
+      saved.current = null;
     } catch {
       tell(t("无法删除资料，请检查网站存储权限。", "Check site storage permissions to delete this profile."));
       return;
@@ -229,6 +299,7 @@ function Sheet({ target, match, close }: { target?: Target; match?: Match; close
       aria-label={heading}
       onCancel={(e) => {
         e.preventDefault();
+        if (checking) return;
         if (draft) {
           edit(null);
           tell("");
@@ -246,10 +317,16 @@ function Sheet({ target, match, close }: { target?: Target; match?: Match; close
             </p>
           )}
         </div>
-        <button type="button" className="icon-button" aria-label={t("关闭", "Close")} onClick={close}>
+        <button type="button" className="icon-button" disabled={checking} aria-label={t("关闭", "Close")} onClick={close}>
           <Icon name="close" />
         </button>
       </div>
+      {(loading || blocked) ? (
+        <div className="reg-scroll" role="status">
+          {loading ? t("正在读取资料…", "Loading profile…") :
+            t("无法安全读取报名资料，原内容未改动。请检查网络和登录状态，关闭后重试。", "Could not securely load the profile. No changes made. Check your connection and sign-in, then reopen.")}
+        </div>
+      ) : <>
       <div className="reg-scroll" key={draft ? "edit" : "read"}>
         {draft ? (
           <>
@@ -264,6 +341,7 @@ function Sheet({ target, match, close }: { target?: Target; match?: Match; close
                 <label key={k}>
                   {fieldName(k)}
                   <textarea
+                    disabled={checking}
                     name={k}
                     rows={k === "介绍自己" ? 4 : 1}
                     maxLength={k === "介绍自己" ? 500 : 120}
@@ -286,21 +364,14 @@ function Sheet({ target, match, close }: { target?: Target; match?: Match; close
               <button
                 type="button"
                 onClick={() => {
+                  if (!owner) return login();
                   edit(profile || {});
                   tell("");
                 }}
               >
-                {profile ? t("编辑资料", "Edit profile") : t("填写我的资料", "Add my details")}
+                {!owner ? t("登录后填写资料", "Sign in to add details") : profile ? t("编辑资料", "Edit profile") : t("填写我的资料", "Add my details")}
               </button>
             </div>
-            {blocked && (
-              <p>
-                {t(
-                  "无法读取本机资料。请检查网站存储权限。",
-                  "Check browser storage permissions to load your profile.",
-                )}
-              </p>
-            )}
             {target && !local && !smart && window.location.origin === liveOrigin && (
               <section className="local-fill">
                 <h3>{t("尝试智能填表", "Try autofill")}</h3>
@@ -418,6 +489,7 @@ function Sheet({ target, match, close }: { target?: Target; match?: Match; close
               <button
                 className="button button-secondary"
                 type="button"
+                disabled={checking}
                 onClick={() => {
                   edit(null);
                   tell("");
@@ -425,14 +497,14 @@ function Sheet({ target, match, close }: { target?: Target; match?: Match; close
               >
                 {t("取消", "Cancel")}
               </button>
-              <button className="button button-primary" type="button" onClick={save}>
-                {t("保存到本机", "Save locally")}
+              <button className="button button-primary" type="button" disabled={checking} onClick={save}>
+                {checking ? t("正在保存…", "Saving…") : t("保存资料", "Save profile")}
               </button>
             </>
           ) : !target ? (
             <>
               {profile && (
-                <button type="button" className="reg-clear" onClick={clear}>
+                <button type="button" className="reg-clear" disabled={checking} onClick={clear}>
                   {t("清除资料", "Delete profile")}
                 </button>
               )}
@@ -472,6 +544,7 @@ function Sheet({ target, match, close }: { target?: Target; match?: Match; close
           )}
         </div>
       </div>
+      </>}
     </dialog>
   );
 }

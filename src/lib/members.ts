@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { createHmac, hkdfSync, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { contactKey, validateMember, type FormMode } from "./member-input";
@@ -89,6 +89,10 @@ export class Members {
   }
   private key(input: string) {
     return createHmac("sha256", this.secret).update(input).digest("hex");
+  }
+  // Separate HKDF context from contact indexes and login rate limits.
+  localKeys(member: string) {
+    return hkdfSync("sha256", this.secret, Buffer.from("calendar-local-v1"), Buffer.from(member), 64);
   }
   private run(fields: Record<string, unknown>): Promise<Row> {
     return new Promise((resolve, reject) => {

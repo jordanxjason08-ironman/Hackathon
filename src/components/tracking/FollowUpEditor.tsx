@@ -6,7 +6,7 @@ import { isCalendarDay } from "@/lib/calendar";
 import { addDays, formatDay, todayISO } from "@/lib/dates";
 import { Icon } from "../Icon";
 import { useCopy } from "../Locale";
-import { changeApplication } from "./storage";
+import { useChangeApplication } from "./storage";
 
 export function FollowUpEditor({
   item,
@@ -18,6 +18,7 @@ export function FollowUpEditor({
   onDone: (removed: boolean) => void;
 }) {
   const { t, en } = useCopy();
+  const changeApplication = useChangeApplication();
   const [phase, setPhase] = useState<Phase>(item.phase);
   const [expected, setExpected] = useState(item.expected ?? "");
   const [checkOn, setCheckOn] = useState(item.checkOn ?? "");
@@ -75,6 +76,11 @@ export function FollowUpEditor({
     );
     setBusy(false);
     lock.current = false;
+    if (outcome === "changed") return;
+    if (outcome === "offline") {
+      setError(t("无法核对登录状态，修改未保存。输入已保留，请联网后重试。", "Could not verify your session. Edits are still here. Reconnect and retry."));
+      return;
+    }
     if (outcome === "saved") {
       dialog.current?.close();
       onDone(confirm);

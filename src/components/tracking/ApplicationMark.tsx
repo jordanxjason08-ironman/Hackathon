@@ -7,24 +7,28 @@ import { listingSnapshot, nextCheck, phases } from "@/lib/applications";
 import type { EventItem } from "@/lib/types";
 import { Icon } from "../Icon";
 import { useCopy } from "../Locale";
-import { changeApplication, refreshApplications, useApplications } from "./storage";
+import { useMemberAccess } from "../MemberAccess";
+import { useChangeApplication, refreshApplications, useApplications } from "./storage";
 
 export function ApplicationMark({ event }: { event: EventItem }) {
   const { t, path, en, dayOf } = useCopy();
+  const { owner, signIn } = useMemberAccess();
+  const changeApplication = useChangeApplication();
   const data = useApplications();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState("");
   const writing = useRef(false);
   const item = data?.items.find((row) => row.id === event.id);
   const check = item && nextCheck(item, listingSnapshot(event));
-  async function mark() {
+  async function mark(scope: string) {
     if (writing.current) return;
     writing.current = true;
     setBusy(true);
-    setFailed(false);
-    const result = await changeApplication({ type: "add", listing: listingSnapshot(event) });
+    setFailed("");
+    const result = await changeApplication({ type: "add", listing: listingSnapshot(event) }, scope);
     if (result === "saved") trackCalendarAction("follow");
-    setFailed(result === "failed");
+    if (result === "offline") setFailed(t("无法核对登录状态，尚未添加跟进。请联网后重试。", "Could not verify your session. Reconnect and retry tracking this event."));
+    if (result === "failed") setFailed(t("未能添加报名记录。请检查浏览器存储权限和剩余空间后重试。", "Check storage permissions and available space, then retry."));
     writing.current = false;
     setBusy(false);
   }
@@ -34,8 +38,8 @@ export function ApplicationMark({ event }: { event: EventItem }) {
       <>
         <p className="track-warning" role="alert">
           {t(
-            "无法读取本机报名记录。请允许本站保存数据后重试，官网报名不受影响。",
-            "Browser storage is unavailable. Allow site data and retry. You can still register on the official site.",
+            "无法安全读取报名记录，请检查网络、登录状态和存储权限后重试。官网报名不受影响。",
+            "Check your connection, sign-in and site storage, then retry. You can still register on the official site.",
           )}
         </p>
         <button type="button" className="text-button" onClick={refreshApplications}>
@@ -56,10 +60,10 @@ export function ApplicationMark({ event }: { event: EventItem }) {
         <button
           type="button"
           className="button button-secondary track-mark"
-          disabled={busy || !data}
-          onClick={mark}
+          disabled={busy || (!!owner && !data)}
+          onClick={() => owner ? void mark(owner) : signIn(mark, event.id)}
           title={t(
-            "完成官网报名后，加入本机的「我的中心」",
+            "完成官网报名后，登录并加入「我的中心」",
             "After registering on the official site, save this event on this browser",
           )}
         >
@@ -67,14 +71,7 @@ export function ApplicationMark({ event }: { event: EventItem }) {
           {busy ? t("正在保存…", "Saving…") : t("我已报名", "I’ve registered")}
         </button>
       )}
-      {failed && !item && (
-        <p className="track-warning" role="alert">
-          {t(
-            "未能添加报名记录。请检查浏览器存储权限和剩余空间后重试。",
-            "Could not save this registration. Check storage permissions and available space, then try again.",
-          )}
-        </p>
-      )}
+      {failed && !item && <p className="track-warning" role="alert">{failed}</p>}
       <span className="track-caption" role="status">
         {item
           ? check
@@ -88,7 +85,9 @@ export function ApplicationMark({ event }: { event: EventItem }) {
                   "Saved in My events. Check for updates on " + dayOf(check) + ".",
                 )
             : t("已存入本浏览器的「我的中心」。", "Saved in My events on this browser.")
-          : t(
+          : !owner
+            ? t("官网报名后，登录或注册即可跟进结果。", "Sign in or register to track your result after applying.")
+            : t(
               "在官网完成报名后，点「我已报名」跟进结果。",
               "After signing up on the official site, select “I’ve registered” to track your application.",
             )}

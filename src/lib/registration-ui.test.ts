@@ -1,3 +1,4 @@
+import { MemberAccess } from "../components/MemberAccess";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
@@ -37,7 +38,8 @@ const base: EventItem = {
   summary: "", prize: "", url: "https://example.com/event", registrationUrl: "https://example.com/register", sources: [],
 };
 test("an ended event never advertises registration even when its source deadline is in the future", () => {
-  const html = renderToStaticMarkup(createElement(DiscoveryDetails, { event: base, today: "2026-12-11", variant: "page" }));
+  const view = createElement(DiscoveryDetails, { event: base, today: "2026-12-11", variant: "page" });
+  const html = renderToStaticMarkup(createElement(MemberAccess, { children: view }));
   assert.ok(html.includes("赛事已结束"));
   assert.ok(html.includes("查看赛事原文"));
   assert.match(html, /href="https:\/\/example.com\/event"[^>]*>查看赛事原文/);
@@ -64,7 +66,7 @@ import { englishTitle } from "./english";
 test("English content is readable before hydration and dates do not imply registration", () => {
   const e = { ...base, id:"a24e57c1", title: "QwenPaw 开发大赛", titleZh:"QwenPaw 开发大赛", deadlineKind:"submission" as const, end: null };
   const view = createElement(DiscoveryDetails, { event:e, today:"2026-12-11", variant:"page" });
-  const html = renderToStaticMarkup(createElement(LocaleProvider, {en:true, children:view}));
+  const html = renderToStaticMarkup(createElement(LocaleProvider, {en:true, children:createElement(MemberAccess, { children:view })}));
   assert.ok(html.includes(englishTitle(e)));
   assert.ok(html.includes("Submission deadline"));
   assert.ok(html.includes("Check the rules"));

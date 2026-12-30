@@ -41,6 +41,7 @@ function fixture(t: TestContext) {
           "Content-Type": "application/json",
           cookie,
           "X-Login": login,
+          "X-Calendar-Scope": action === "local-key" ? login : "",
         },
         body: data ? JSON.stringify(data) : undefined,
       }),
@@ -83,11 +84,16 @@ test("Registration creates an isolated session, survives a restart and never sto
   const f = fixture(t);
   assert.equal((await f.call("register", profile, "", "", "https://other.test")).status, 403);
   assert.equal((await f.call("register", { ...profile, github: 42 })).status, 400);
+  const before = Date.now();
   const r = await f.call("register", profile);
   assert.equal(r.status, 200);
+  assert.match(r.headers.get("set-cookie")!, /Max-Age=7776000;/);
   assert.match(r.headers.get("set-cookie")!, /HttpOnly; SameSite=Lax; Secure/);
   const value = await r.json();
+  assert.ok(value.expiresAt >= before + 90 * 86400000 && value.expiresAt <= Date.now() + 90 * 86400000);
   assert.equal(value.nickname, profile.nickname);
+  assert.match(value.scope, /^[\w-]{43}$/);
+  assert.equal((await (await f.call("session")).json()).scope, undefined);
   assert.equal(value.linked, false);
   assert.equal((await f.call("sync", undefined, sid(r), value.login)).status, 409);
   assert.equal((await f.call("logout", undefined, sid(r), value.login)).status, 200);
@@ -99,7 +105,12 @@ test("Registration creates an isolated session, survives a restart and never sto
   assert.equal(missing.status, 401);
   assert.deepEqual(await invalid.json(), await missing.json());
   const login = await f.call("password", { ...profile, contact: profile.contact.toUpperCase() });
-  assert.equal((await login.json()).login, value.login);
+  assert.match(login.headers.get("set-cookie")!, /Max-Age=7776000;/);
+  const resumed = await login.json();
+  assert.equal(resumed.login, value.login);
+  assert.equal(resumed.scope, value.scope);
+  const other = await (await f.call("register", { ...profile, contact: "different@example.com" })).json();
+  assert.ok(other.scope && other.scope !== value.scope);
   assert.notEqual(sid(login), sid(r));
   assert.equal(statSync(f.file).mode & 0o077, 0);
   assert.doesNotMatch(readFileSync(f.file).toString(), /example\.com|fixture passphrase/i);
@@ -128,6 +139,7 @@ test("Password-confirmed GitHub link persists across login methods and never ena
   assert.equal(gh.linked, true);
   const password = await (await f.call("password", profile)).json();
   assert.equal(password.login, gh.login);
+  assert.ok(gh.scope && gh.scope === account.scope && gh.scope === password.scope);
 });
 test("Existing GitHub registration cannot be silently merged into a password account", async (t) => {
   const f = fixture(t);
@@ -145,4 +157,28 @@ test("Contact registration throttling persists across restarts", async (t) => {
   const r = await f.call("register", profile);
   assert.equal(r.status, 429);
   assert.equal((await r.json()).error, "limit");
+});
+
+test("Local keys require the matching active member and are isolated, stable and never cached", async (t) => {
+  const f = fixture(t);
+  const a = await f.call("register",profile);
+  const b = await f.call("register",{...profile,contact:"second@example.com"});
+  const one = await a.json(), two = await b.json();
+  const request = (cookie: string, scope: string) => f.call("local-key", undefined, cookie, scope);
+  assert.equal((await request("", one.scope)).status, 403);
+  assert.equal((await request(sid(a), two.scope)).status, 403);
+  assert.equal((await f.call("local-key",undefined,sid(a),one.scope,"https://other.test")).status,403);
+  const first = await request(sid(a),one.scope);
+  assert.equal(first.status,200);
+  assert.match(first.headers.get("cache-control") || "", /no-store/);
+  const material = Buffer.from(await first.arrayBuffer());
+  assert.equal(material.length,64);
+  const other = Buffer.from(await (await request(sid(b),two.scope)).arrayBuffer());
+  assert.ok(!material.equals(other));
+  await f.call("logout",undefined,sid(a),one.login);
+  assert.equal((await request(sid(a),one.scope)).status,403);
+  f.restart();
+  const back = await f.call("password",profile);
+  const resumed = await request(sid(back),one.scope);
+  assert.ok(material.equals(Buffer.from(await resumed.arrayBuffer())));
 });

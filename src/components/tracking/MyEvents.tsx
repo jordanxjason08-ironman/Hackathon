@@ -16,7 +16,8 @@ import { daysUntil, todayISO } from "@/lib/dates";
 import { Icon } from "../Icon";
 import { useCopy } from "../Locale";
 import { FollowUpEditor } from "./FollowUpEditor";
-import { changeApplication, refreshApplications, useApplications } from "./storage";
+import { useMemberAccess } from "../MemberAccess";
+import { useChangeApplication, refreshApplications, useApplications } from "./storage";
 
 function exportCheck(item: Application, en: boolean) {
   const content = calendarReminder(item, en);
@@ -156,7 +157,30 @@ function RegistrationRow({
 }
 
 export function MyEvents({ catalog }: { catalog: CatalogEntry[] }) {
+  const { t } = useCopy();
+  const { owner, signIn, account } = useMemberAccess();
+  if (owner) return <MemberEvents key={owner} catalog={catalog} />;
+  return (
+    <main id="main-content" className="discovery-wrap my-events">
+      <div className="my-heading">
+        <h1>{t("我的中心", "My events")}</h1>
+      </div>
+      <div className="follow-empty">
+        <Icon name="calendar" />
+        <h2>{t("登录后管理报名资料和跟进", "Sign in to manage your applications")}</h2>
+        <p>{t("保存常用资料，记录已报名的赛事，跟进结果公布时间。资料和记录仅保存在当前浏览器。", "Save your details and track decision dates. Your data stays in this browser.")}</p>
+        <button className="button button-primary" type="button" onClick={() => signIn()}>
+          {t("登录或注册", "Sign in or register")}
+        </button>
+        {account && !account.enabled && <p role="status">{t("当前站点未开启登录。", "Sign-in is unavailable on this site.")}</p>}
+      </div>
+    </main>
+  );
+}
+
+function MemberEvents({ catalog }: { catalog: CatalogEntry[] }) {
   const { t, en, path } = useCopy();
+  const changeApplication = useChangeApplication();
   const snapshot = useApplications();
   const [filter, setFilter] = useState<"all" | "open" | "done">("all");
   const [today, setToday] = useState("");
@@ -209,6 +233,11 @@ export function MyEvents({ catalog }: { catalog: CatalogEntry[] }) {
     setRestoring(true);
     const outcome = await changeApplication({ type: "restore", item: removed });
     setRestoring(false);
+    if (outcome === "changed") return;
+    if (outcome === "offline") {
+      setNotice(t("无法核对登录状态，未恢复记录。请联网后重试。", "Could not verify your session. Reconnect and retry restoring the entry."));
+      return;
+    }
     if (outcome === "failed") {
       setNotice(t("恢复失败，请检查本机存储空间后重试。", "Could not restore. Check your storage and retry."));
       return;
@@ -245,8 +274,8 @@ export function MyEvents({ catalog }: { catalog: CatalogEntry[] }) {
                 "Some entries could not be read. They are unchanged. Try reloading.",
               )
             : t(
-                "无法读取报名记录。请允许浏览器保存本站数据，再重新读取。",
-                "Cannot read registrations. Allow site storage in this browser and retry.",
+                "无法安全读取报名记录。请检查网络、登录状态和浏览器存储权限后重试。",
+                "Cannot read registrations. Check your connection, sign-in and site storage, then retry.",
               )}
           <button type="button" className="text-button" onClick={refreshApplications}>
             {t("重新读取", "Retry")}

@@ -98,7 +98,7 @@ function fixture(renewable = false, store?: GithubSessions) {
     assert.match(r.headers.get("location")!, sync ? /synced$/ : /welcome$/);
     assert.equal(puts, 0);
     const cookie = r.headers.getSetCookie().find((k) => k.startsWith("__Host-hc-sid="))!;
-    if (sync && renewable) assert.match(cookie, /Max-Age=7776000/);
+    assert.match(cookie, /Max-Age=7776000;/);
     assert.match(cookie, /HttpOnly; SameSite=Lax; Secure/);
     return cookie.split(";")[0];
   }
@@ -122,6 +122,33 @@ function fixture(renewable = false, store?: GithubSessions) {
     fail: () => (lost = true),
   };
 }
+for (const sync of [false, true]) {
+  test("Site login lasts exactly 90 days independent of a one-hour GitHub token, sync=" + sync, async () => {
+    const f = fixture(), sid = await f.login(sync);
+    const session = async () => (await f.call("session", sid)).json();
+    const expires = 1000 + 90 * 86400000;
+    f.advance(3600);
+    assert.equal((await session()).syncUntil, null);
+    assert.equal((await f.call("star", sid)).status, 409);
+    f.advance(90 * 86400 - 3601);
+    assert.equal((await session()).login, "example");
+    assert.equal((await session()).expiresAt, expires);
+    f.advance(1);
+    assert.equal((await session()).login, null);
+    assert.equal((await session()).scope, undefined);
+    assert.equal(f.stats().puts, 0);
+  });
+}
+test("Disconnect never shortens or renews the site session", async () => {
+  const f = fixture(true), sid = await f.login(true);
+  f.advance(86400);
+  const result = await f.call("disconnect", sid);
+  assert.equal(result.headers.has("set-cookie"), false);
+  assert.equal((await result.json()).expiresAt, 1000 + 90 * 86400000);
+  f.advance(86400);
+  assert.equal((await (await f.call("session", sid)).json()).login, "example");
+  assert.equal((await f.call("star", sid)).status, 409);
+});
 test("login cannot star. Origin, browser proof, single use and logout are enforced", async () => {
   const f = fixture();
   assert.equal((await f.call("login", "", "", "https://other.test")).status, 403);
@@ -158,7 +185,10 @@ test("Combined sign-in grants one session, never exposes credentials or auto-sta
   const f = fixture(),
     sid = await f.login(true);
   const res = await f.call("session", sid);
-  assert.deepEqual(await res.json(), { enabled: true, login: "example", starred: false, syncUntil: 3601000 });
+  const { scope, expiresAt, ...session } = await res.json();
+  assert.match(scope, /^[\w-]{43}$/);
+  assert.equal(expiresAt, 1000 + 90 * 86400000);
+  assert.deepEqual(session, { enabled: true, login: "example", starred: false, syncUntil: 3601000 });
   assert.equal((await f.call("star", sid, "", origin, "")).status, 403);
   assert.equal((await f.call("star", sid, "", origin, repo, "other")).status, 409);
   assert.equal((await f.call("star", sid, "", "https://other.test")).status, 403);
